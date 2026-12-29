@@ -1,0 +1,4 @@
+/** An error whose message is safe and useful to show to the person using the app. */
+export class AppError extends Error {}
+
+export type Result<T = void> = { ok: true; data: T } | { ok: false; error: string };

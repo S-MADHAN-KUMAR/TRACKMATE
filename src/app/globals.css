@@ -1,0 +1,403 @@
+@import "tailwindcss";
+
+:root {
+  --fy-a: #1d7347;
+  --fy-950: color-mix(in srgb, var(--fy-a) 48%, #000);
+  --fy-800: color-mix(in srgb, var(--fy-a) 78%, #000);
+  --fy-700: var(--fy-a);
+  --fy-600: color-mix(in oklab, var(--fy-a) 86%, #fff);
+  --fy-400: color-mix(in oklab, var(--fy-a) 62%, #fff);
+  --fy-100: color-mix(in oklab, var(--fy-a) 12%, #fff);
+
+  --fy-sidebar: #f0f0f3;
+  --fy-bg: #f8f8fa;
+  --fy-muted: #f2f2f5;
+  --fy-card: #ffffff;
+  --fy-fg: #111113;
+  --fy-muted-fg: #60606a;
+  --fy-border: #e4e4e8;
+  --fy-faint: #71717a;
+  --fy-hatch: #94949e;
+  --fy-text: var(--fy-800);
+  --fy-mark: var(--fy-700);
+  --fy-strong: var(--fy-950);
+  --fy-line: var(--fy-border);
+  --fy-soft: var(--fy-100);
+  --fy-mark-bg: color-mix(in oklab, var(--fy-a) 18%, #fff);
+  --fy-amber: #b06d0a;
+  --fy-amber-bg: #fdf3e2;
+  --fy-rose: #c23b3b;
+  --fy-rose-bg: #fdeceb;
+  --fy-blue: #2f55c9;
+  --fy-blue-bg: #e8eefd;
+  --fy-shadow: 0 1px 2px rgb(0 0 0 / 0.04), 0 6px 16px -10px rgb(0 0 0 / 0.08);
+  --fy-pop: 0 0 0 1px var(--fy-border), 0 20px 48px -16px rgb(0 0 0 / 0.24);
+  --fy-deep: #18181b;
+  --fy-swirl: color-mix(in srgb, var(--fy-400) 20%, transparent);
+
+  color-scheme: light;
+}
+
+:root.fy-dark {
+  --fy-sidebar: #161618;
+  --fy-bg: #0c0c0e;
+  --fy-muted: #141416;
+  --fy-card: #18181b;
+  --fy-fg: #f4f4f5;
+  --fy-muted-fg: #a1a1aa;
+  --fy-border: #27272a;
+  --fy-faint: #8e8e98;
+  --fy-hatch: #52525b;
+  --fy-text: var(--fy-400);
+  --fy-mark: var(--fy-400);
+  --fy-strong: color-mix(in oklab, var(--fy-400) 40%, #f4f4f5);
+  --fy-line: color-mix(in oklab, var(--fy-400) 48%, #27272a);
+  --fy-soft: color-mix(in oklab, var(--fy-a) 22%, #18181b);
+  --fy-mark-bg: color-mix(in oklab, var(--fy-a) 36%, transparent);
+  --fy-amber: #f0b45a;
+  --fy-amber-bg: rgb(240 180 90 / 0.12);
+  --fy-rose: #f39191;
+  --fy-rose-bg: rgb(243 145 145 / 0.12);
+  --fy-blue: #9db3ff;
+  --fy-blue-bg: rgb(157 179 255 / 0.13);
+  --fy-shadow: 0 1px 2px rgb(0 0 0 / 0.35), 0 8px 20px -12px rgb(0 0 0 / 0.7);
+  --fy-pop: 0 0 0 1px var(--fy-border), 0 20px 48px -16px rgb(0 0 0 / 0.85);
+  --fy-deep: #18181b;
+  --fy-swirl: color-mix(in srgb, var(--fy-a) 22%, transparent);
+
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-fy-bg: var(--fy-bg);
+  --color-fy-muted: var(--fy-muted);
+  --color-fy-card: var(--fy-card);
+  --color-fy-fg: var(--fy-fg);
+  --color-fy-muted-fg: var(--fy-muted-fg);
+  --color-fy-border: var(--fy-border);
+  --color-fy-faint: var(--fy-faint);
+  --color-fy-soft: var(--fy-soft);
+  --color-fy-text: var(--fy-text);
+  --color-fy-mark: var(--fy-mark);
+
+  /* Trackmate semantic aliases mapped cleanly onto the theme palette */
+  --color-bg: var(--fy-bg);
+  --color-surface: var(--fy-card);
+  --color-raised: var(--fy-card);
+  --color-hover: var(--fy-soft);
+  --color-line: var(--fy-border);
+  --color-ink: var(--fy-fg);
+  --color-muted: var(--fy-muted-fg);
+  --color-accent: var(--fy-700);
+  --color-accent-ink: #ffffff;
+  --color-danger: var(--fy-rose);
+  --color-amber: var(--fy-amber);
+
+  --font-sans: var(--font-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-inter: var(--font-login), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    background: var(--fy-bg);
+    color: var(--fy-fg);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.48;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  button, select, summary { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: none; box-shadow: 0 0 0 2px var(--fy-card), 0 0 0 4px var(--fy-600); }
+  dialog { margin: auto; color: inherit; }
+  dialog::backdrop { background: rgb(0 0 0 / 0.52); backdrop-filter: blur(3px); }
+  h1, h2, h3 { text-wrap: balance; }
+  mark { background: var(--fy-mark-bg); color: inherit; border-radius: 3px; }
+  input[type="date"]::-webkit-calendar-picker-indicator { opacity: 0.6; cursor: pointer; }
+}
+
+@layer components {
+  .fy-focus:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 2px var(--fy-card), 0 0 0 4px var(--fy-600);
+  }
+  .fy-focus-in:focus-visible {
+    outline: none;
+    box-shadow: inset 0 0 0 2px var(--fy-600);
+  }
+  .fy-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--fy-hatch) 55%, transparent) transparent;
+  }
+  .fy-noscroll {
+    scrollbar-width: none;
+  }
+  .fy-noscroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  .fy-primary {
+    color: #ffffff;
+    background: linear-gradient(180deg, var(--fy-700), var(--fy-800));
+  }
+  .fy-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--fy-600), var(--fy-700));
+  }
+  .fy-ghost {
+    color: var(--fy-fg);
+    background: var(--fy-card);
+    box-shadow: inset 0 0 0 1px var(--fy-border);
+  }
+  .fy-ghost:hover:not(:disabled) {
+    background: var(--fy-soft);
+  }
+  .fy-chip {
+    box-shadow: inset 0 0 0 1px var(--fy-border);
+    color: var(--fy-fg);
+    background: transparent;
+  }
+  .fy-chip:hover:not(:disabled) {
+    background: var(--fy-soft);
+  }
+  .fy-hero {
+    color: #f4f4f5;
+    background: linear-gradient(135deg, var(--fy-800) 0%, var(--fy-950) 100%);
+    box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--fy-950) 65%, transparent);
+  }
+  .fy-hero::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(90% 80% at 100% 100%, color-mix(in srgb, var(--fy-400) 26%, transparent), transparent 60%);
+  }
+  .fy-swirl {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #f4f4f5;
+    background: var(--fy-deep);
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+  .fy-swirl::before {
+    content: "";
+    position: absolute;
+    inset: -40%;
+    z-index: -1;
+    background:
+      repeating-radial-gradient(circle at 78% 70%, transparent 0 14px, var(--fy-swirl) 15px 16px),
+      radial-gradient(70% 60% at 85% 85%, color-mix(in srgb, var(--fy-700) 62%, transparent), transparent 70%),
+      radial-gradient(60% 50% at 10% 0%, color-mix(in srgb, var(--fy-950) 55%, transparent), transparent 70%);
+  }
+  .fy-hatch {
+    background: repeating-linear-gradient(-45deg, var(--fy-hatch) 0 2.2px, transparent 2.2px 7.5px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fy-hatch) 35%, transparent);
+  }
+  .fy-sw-hatch {
+    background: repeating-linear-gradient(-45deg, var(--fy-hatch) 0 2px, transparent 2px 5px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fy-hatch) 40%, transparent);
+  }
+  .fy-stem::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 1px;
+    height: 9px;
+    transform: translateX(-50%);
+    background: var(--fy-hatch);
+  }
+
+  /* Full-width bento dashboard grid */
+  .fy-grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas:
+      "s1 s2"
+      "s3 s4"
+      "an an"
+      "re re"
+      "pr pr"
+      "tm tm"
+      "pg pg"
+      "tr tr";
+  }
+  .fy-side {
+    display: contents;
+  }
+  @media (min-width: 768px) {
+    .fy-grid {
+      gap: 14px;
+      grid-template-areas:
+        "s1 s2"
+        "s3 s4"
+        "an an"
+        "re pr"
+        "tm tm"
+        "pg tr";
+    }
+  }
+  @media (min-width: 1280px) {
+    .fy-grid {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      grid-template-areas:
+        "s1 s1 s1 s2 s2 s2 s3 s3 s3 s4 s4 s4"
+        "an an an an an an re re re sd sd sd"
+        "tm tm tm tm tm pg pg pg pg sd sd sd";
+      flex: 1;
+    }
+    .fy-side {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      grid-area: sd;
+      min-width: 0;
+    }
+    .fy-side > .fy-grow {
+      flex: 1;
+    }
+  }
+
+  .fy-set {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  @media (min-width: 768px) {
+    .fy-set {
+      gap: 16px;
+      grid-template-columns: 216px minmax(0, 1fr);
+    }
+  }
+  @media (min-width: 1280px) {
+    .fy-set {
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
+  }
+
+  /* Geometric project icons */
+  .fy-pico {
+    position: relative;
+    flex: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+  .fy-pico-0 {
+    border-radius: 6px;
+    background: repeating-linear-gradient(-60deg, transparent 0 4px, #3b5bdb 4px 7px, transparent 7px 9px);
+  }
+  .fy-pico-1 {
+    border-radius: 50%;
+    background: conic-gradient(#1f9e8f 0 33%, #0b5f6b 0 66%, #6bd1c2 0);
+  }
+  .fy-pico-2 {
+    background:
+      linear-gradient(#f08c3c, #f08c3c) 50% 0 / 6px 11px no-repeat,
+      linear-gradient(#4ab6e8, #4ab6e8) 50% 100% / 6px 11px no-repeat,
+      linear-gradient(#e64980, #e64980) 0 50% / 11px 6px no-repeat,
+      linear-gradient(#40c057, #40c057) 100% 50% / 11px 6px no-repeat;
+  }
+  .fy-pico-3 {
+    border-radius: 50%;
+    background: conic-gradient(from 200deg, #f59f00 0 50%, #fd7e14 0 75%, transparent 0);
+  }
+  .fy-pico-4 {
+    background:
+      radial-gradient(circle at 50% 30%, #e8590c 0 6px, transparent 6.5px),
+      radial-gradient(circle at 28% 70%, #6741d9 0 6px, transparent 6.5px),
+      radial-gradient(circle at 72% 70%, #364fc7 0 6px, transparent 6.5px);
+  }
+  .fy-pico-5 {
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--fy-400) 0 5px, transparent 5.5px), var(--fy-soft);
+  }
+
+  /* Shared Trackmate component classes */
+  .btn {
+    @apply inline-flex min-h-9 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[14px] font-medium whitespace-nowrap transition-[background-color,box-shadow,color,transform] duration-200 disabled:opacity-50;
+    color: var(--fy-fg);
+    background: var(--fy-card);
+    box-shadow: inset 0 0 0 1px var(--fy-border);
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--fy-soft);
+  }
+  .btn-primary {
+    color: #ffffff;
+    background: linear-gradient(180deg, var(--fy-700), var(--fy-800));
+    box-shadow: none;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(180deg, var(--fy-600), var(--fy-700));
+  }
+  .btn-ghost {
+    color: var(--fy-muted-fg);
+    background: transparent;
+    box-shadow: none;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--fy-soft);
+    color: var(--fy-fg);
+  }
+  .btn-danger {
+    color: var(--fy-rose);
+    background: var(--fy-rose-bg);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--fy-rose) 35%, transparent);
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fy-rose) 18%, var(--fy-card));
+  }
+  .input {
+    @apply h-10 w-full rounded-lg px-3.5 text-[14.5px] outline-none transition-[border-color,box-shadow,background-color] duration-200;
+    border: 1px solid var(--fy-border);
+    background: var(--fy-muted);
+    color: var(--fy-fg);
+  }
+  .input::placeholder {
+    color: var(--fy-faint);
+  }
+  .input:focus-visible {
+    border-color: var(--fy-600);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--fy-600) 24%, transparent);
+  }
+  textarea.input {
+    height: auto;
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+  }
+  .label {
+    @apply mb-1.5 block text-[13.5px] font-medium;
+    color: var(--fy-muted-fg);
+  }
+  .panel {
+    border-radius: 12px;
+    background: var(--fy-card);
+    box-shadow: 0 0 0 1px var(--fy-border), var(--fy-shadow);
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-md px-2.5 py-0.5 text-[12px] font-medium whitespace-nowrap;
+    color: var(--fy-muted-fg);
+    background: var(--fy-muted);
+    box-shadow: inset 0 0 0 1px var(--fy-border);
+  }
+  .th {
+    @apply px-4 py-2.5 text-left text-[12px] font-semibold uppercase tracking-[0.05em];
+    color: var(--fy-faint);
+  }
+  .td {
+    @apply px-4 py-3 align-middle text-[14px];
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+}
