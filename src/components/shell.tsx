@@ -70,7 +70,7 @@ export function Shell({
   teams: TeamLite[];
   unread: Promise<number>;
   notices: Promise<NoticeLite[]>;
-  summary: Promise<ShellStats>;
+  summary?: Promise<ShellStats>;
   children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -106,7 +106,7 @@ export function Shell({
     };
     let last = Date.now();
     const onFocus = () => {
-      if (Date.now() - last > 15_000) {
+      if (Date.now() - last > 120_000) {
         last = Date.now();
         router.refresh();
       }

@@ -380,30 +380,51 @@ async function resizeAvatarFile(file: File): Promise<string> {
   if (file.size > 10 * 1024 * 1024) {
     throw new Error("Image must be smaller than 10 MB.");
   }
-  const objectUrl = URL.createObjectURL(file);
-  try {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Your browser could not process that image.");
+
+  if (typeof createImageBitmap === "function") {
+    let bitmap: ImageBitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+    } catch {
+      throw new Error("Could not read that image file.");
+    }
+    try {
+      const side = Math.min(bitmap.width, bitmap.height);
+      const sx = (bitmap.width - side) / 2;
+      const sy = (bitmap.height - side) / 2;
+      ctx.drawImage(bitmap, sx, sy, side, side, 0, 0, size, size);
+    } finally {
+      bitmap.close();
+    }
+  } else {
+    // Load via data URL so the page's strict CSP (img-src 'self' data:) allows decoding without blob:.
+    const srcUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => (typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read that image file.")));
+      reader.onerror = () => reject(new Error("Could not read that image file."));
+      reader.readAsDataURL(file);
+    });
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
       el.onload = () => resolve(el);
       el.onerror = () => reject(new Error("Could not read that image file."));
-      el.src = objectUrl;
+      el.src = srcUrl;
     });
-    const size = 256;
     const side = Math.min(img.naturalWidth, img.naturalHeight);
     const sx = (img.naturalWidth - side) / 2;
     const sy = (img.naturalHeight - side) / 2;
-    const canvas = document.createElement("canvas");
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Your browser could not process that image.");
     ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-    if (dataUrl.length > 240_000) throw new Error("Processed image is too large. Try a simpler image.");
-    return dataUrl;
-  } finally {
-    URL.revokeObjectURL(objectUrl);
   }
+
+  const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+  if (dataUrl.length > 240_000) throw new Error("Processed image is too large. Try a simpler image.");
+  return dataUrl;
 }
 
 export function ProfileForm({

@@ -1,13 +1,13 @@
 import { DashboardClient } from "@/components/dashboard";
+import { dashboardCached } from "@/lib/cached";
 import { teamsFor } from "@/lib/services/access";
-import { getDashboardData } from "@/lib/services/dashboard";
 import { requireUser } from "@/lib/session";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function Home() {
   const user = await requireUser();
-  const [data, teams] = await Promise.all([getDashboardData(user), teamsFor(user)]);
+  const [data, teams] = await Promise.all([dashboardCached(user), teamsFor(user)]);
   return (
     <DashboardClient
       stats={data.stats}

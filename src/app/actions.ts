@@ -4,7 +4,7 @@ import { updateTag } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { META_TAG } from "@/lib/cached";
+import { ISSUES_TAG, META_TAG } from "@/lib/cached";
 import { AppError, type Result } from "@/lib/errors";
 import * as admin from "@/lib/services/admin";
 import * as auth from "@/lib/services/auth";
@@ -16,12 +16,17 @@ import { clientIp, endSession, getSessionToken, requireAdmin, requireSession, re
 /**
  * Turns expected failures into messages, and hides the details of unexpected ones.
  * On success, any tag makes the browser drop its cached pages and redraw the current one;
- * META_TAG also clears the server's cached people, projects and labels.
+ * META_TAG also clears the server's cached people, projects and labels, plus ISSUES_TAG because views embed them.
  */
-async function run<T>(fn: () => Promise<T>, tag: "issues" | typeof META_TAG | null = "issues"): Promise<Result<T>> {
+async function run<T>(fn: () => Promise<T>, tag: typeof ISSUES_TAG | typeof META_TAG | null = ISSUES_TAG): Promise<Result<T>> {
   try {
     const data = await fn();
-    if (tag) updateTag(tag);
+    if (tag === META_TAG) {
+      updateTag(META_TAG);
+      updateTag(ISSUES_TAG);
+    } else if (tag) {
+      updateTag(tag);
+    }
     return { ok: true, data };
   } catch (e) {
     unstable_rethrow(e);

@@ -10,7 +10,7 @@ export function FastLink({ shell, ...props }: { shell?: boolean } & Omit<React.C
   const [likely, setLikely] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // The short wait skips links the pointer only passes over.
-  const hint = () => { timer.current = setTimeout(() => setLikely(true), 60); };
+  const hint = () => { timer.current = setTimeout(() => setLikely(true), 30); };
   const cancel = () => clearTimeout(timer.current);
   return <Link {...props} prefetch={likely ? true : shell ? null : false} onMouseEnter={hint} onMouseLeave={cancel} onFocus={hint} onBlur={cancel} onTouchStart={() => setLikely(true)} />;
 }

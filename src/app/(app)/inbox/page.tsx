@@ -2,13 +2,13 @@ import { markRead } from "@/app/actions";
 import { FastLink } from "@/components/fast-link";
 import { Avatar, StatusIcon } from "@/components/icons";
 import { Ago } from "@/components/ui";
-import { inbox } from "@/lib/services/issues";
+import { inboxCached } from "@/lib/cached";
 import { requireUser } from "@/lib/session";
 
 export const metadata = { title: "Inbox" };
 
 export default async function Inbox() {
-  const items = await inbox(await requireUser());
+  const items = await inboxCached(await requireUser());
   const unreadCount = items.filter((i) => !i.readAt).length;
 
   return (
