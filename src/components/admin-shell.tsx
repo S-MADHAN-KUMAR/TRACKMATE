@@ -94,6 +94,7 @@ export function AdminShell({
                   return (
                     <li key={item.href}>
                       <FastLink
+                        shell
                         href={item.href}
                         title={open ? undefined : item.label}
                         aria-label={item.label}
@@ -119,7 +120,7 @@ export function AdminShell({
             <nav aria-label="Workspace" className="mt-3 border-t border-[var(--fy-border)] pt-3">
               <ul className="space-y-1">
                 <li>
-                  <FastLink href="/" title={open ? undefined : "Open workspace"} aria-label="Open workspace" className={linkCls(false)}>
+                  <FastLink shell href="/" title={open ? undefined : "Open workspace"} aria-label="Open workspace" className={linkCls(false)}>
                     <ArrowLeft className="h-5 w-5 shrink-0" strokeWidth={1.85} />
                     <motion.span
                       initial={false}
@@ -132,7 +133,7 @@ export function AdminShell({
                   </FastLink>
                 </li>
                 <li>
-                  <FastLink href="/settings" title={open ? undefined : "Settings"} aria-label="Settings" className={linkCls(false)}>
+                  <FastLink shell href="/settings" title={open ? undefined : "Settings"} aria-label="Settings" className={linkCls(false)}>
                     <Settings className="h-5 w-5 shrink-0" strokeWidth={1.85} />
                     <motion.span
                       initial={false}

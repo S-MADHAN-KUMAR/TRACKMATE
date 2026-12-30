@@ -18,6 +18,8 @@ export type LanyardMember = {
   avatar?: string;
   /** Badge + strap colour. Defaults to a palette colour. */
   accent?: string;
+  /** Shows the glowing premium Admin badge, crown, strap, and aura. */
+  isAdmin?: boolean;
   location?: string;
   bio?: string;
   skills?: string[];
@@ -166,6 +168,14 @@ function FlipIcon({ className }: { className?: string }) {
       <path d="M13.5 2.5v3.1h-3.1" />
       <path d="M13.5 8a5.5 5.5 0 0 1-9.4 3.9L2.5 10.4" />
       <path d="M2.5 13.5v-3.1h3.1" />
+    </svg>
+  );
+}
+
+function CrownIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className={className} fill="currentColor">
+      <path d="M2 12.2 1.2 4.6l3.4 2.7L8 3l3.4 4.3 3.4-2.7-.8 7.6H2Zm.3 1.3h11.4v1.1H2.3v-1.1Z" />
     </svg>
   );
 }
@@ -605,7 +615,13 @@ export function LanyardTeam({
                     }}
                     aria-hidden="true"
                     className="absolute top-0 overflow-hidden rounded-b-[3px] shadow-[inset_1px_0_0_rgba(255,255,255,.18),inset_-1px_0_0_rgba(0,0,0,.18)]"
-                    style={{ left: -strapW / 2, width: strapW, height: L, background: accent, transformOrigin: "50% 0" }}
+                    style={{
+                      left: -strapW / 2,
+                      width: strapW,
+                      height: L,
+                      background: m.isAdmin ? "linear-gradient(180deg, #f59e0b 0%, #b45309 55%, #78350f 100%)" : accent,
+                      transformOrigin: "50% 0",
+                    }}
                   >
                     <span
                       className="absolute left-1/2 top-1 -translate-x-1/2 whitespace-nowrap font-mono font-semibold uppercase text-white/75 [writing-mode:vertical-rl] rtl:font-sans rtl:!tracking-normal"
@@ -649,7 +665,10 @@ export function LanyardTeam({
                     {/* drop shadow, stays flat */}
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-[8%] -bottom-3 h-6 rounded-[50%] bg-black/25 blur-md dark:bg-black/60"
+                      className={cx(
+                        "pointer-events-none absolute inset-x-[8%] -bottom-3 h-6 rounded-[50%] blur-md",
+                        m.isAdmin ? "bg-amber-500/28 dark:bg-amber-400/30" : "bg-black/25 dark:bg-black/60",
+                      )}
                     />
 
                     <div
@@ -663,12 +682,19 @@ export function LanyardTeam({
                         ref={(el) => {
                           faceEls.current[i] = [el, faceEls.current[i]?.[1] ?? null];
                         }}
-                        className="absolute inset-0 flex flex-col overflow-hidden rounded-[1.1em] bg-card text-card-foreground shadow-[0_18px_40px_-18px_rgba(0,0,0,.45)] ring-1 ring-black/5 [backface-visibility:hidden] dark:ring-white/10"
+                        className={cx(
+                          "absolute inset-0 flex flex-col overflow-hidden rounded-[1.1em] bg-card text-card-foreground [backface-visibility:hidden]",
+                          m.isAdmin
+                            ? "admin-card-glow"
+                            : "shadow-[0_18px_40px_-18px_rgba(0,0,0,.45)] ring-1 ring-black/5 dark:ring-white/10",
+                        )}
                       >
                         <div
                           className="relative h-[27%] shrink-0 px-[0.9em] pt-[1.5em] text-white"
                           style={{
-                            background: `linear-gradient(135deg, ${accent}, color-mix(in oklab, ${accent} 72%, black))`,
+                            background: m.isAdmin
+                              ? "linear-gradient(135deg, #3b2606 0%, #b45309 46%, #f59e0b 100%)"
+                              : `linear-gradient(135deg, ${accent}, color-mix(in oklab, ${accent} 72%, black))`,
                           }}
                         >
                           <div
@@ -686,14 +712,21 @@ export function LanyardTeam({
                           />
                           <div className="relative flex items-center justify-between gap-2 font-mono text-[0.55em] font-semibold uppercase tracking-[0.16em] rtl:font-sans rtl:tracking-normal">
                             <span className="truncate">{event}</span>
-                            <span className="opacity-80">No. {number}</span>
+                            <span className="opacity-85">No. {number}</span>
                           </div>
                         </div>
 
                         <div className="relative -mt-[2.5em] flex flex-1 flex-col items-center px-[0.9em] text-center">
                           <div
-                            className="grid size-[5.8em] place-items-center overflow-hidden rounded-[1.15em] text-[1.45em] font-semibold text-white ring-[0.2em] ring-card"
-                            style={{ background: `linear-gradient(160deg, color-mix(in oklab, ${accent} 70%, white), ${accent})` }}
+                            className={cx(
+                              "grid size-[5.8em] place-items-center overflow-hidden rounded-[1.15em] text-[1.45em] font-semibold text-white",
+                              m.isAdmin ? "admin-avatar-glow" : "ring-[0.2em] ring-card",
+                            )}
+                            style={{
+                              background: m.isAdmin
+                                ? "linear-gradient(160deg, #fde68a, #d97706)"
+                                : `linear-gradient(160deg, color-mix(in oklab, ${accent} 70%, white), ${accent})`,
+                            }}
                           >
                             {m.avatar ? (
                               <img src={m.avatar} alt="" draggable={false} loading="lazy" className="size-full object-cover" />
@@ -702,7 +735,14 @@ export function LanyardTeam({
                             )}
                           </div>
                           <p className="mt-[0.65em] line-clamp-1 text-[1.24em] font-semibold leading-tight tracking-tight">{m.name}</p>
-                          <p className="mt-[0.22em] line-clamp-1 text-[0.76em] text-muted-foreground">{m.role}</p>
+                          {m.isAdmin ? (
+                            <span className="admin-badge-shimmer mt-[0.35em] inline-flex items-center gap-[0.35em] rounded-full px-[0.75em] py-[0.2em] font-mono text-[0.58em] font-extrabold uppercase tracking-[0.16em] text-[#1c1404]">
+                              <CrownIcon className="size-[1.15em] shrink-0" />
+                              {m.role}
+                            </span>
+                          ) : (
+                            <p className="mt-[0.22em] line-clamp-1 text-[0.76em] text-muted-foreground">{m.role}</p>
+                          )}
                           {m.location && (
                             <p className="mt-[0.45em] rounded-full border border-border px-[0.6em] py-[0.15em] text-[0.58em] text-muted-foreground">
                               {m.location}
@@ -751,16 +791,28 @@ export function LanyardTeam({
                         ref={(el) => {
                           faceEls.current[i] = [faceEls.current[i]?.[0] ?? null, el];
                         }}
-                        className="absolute inset-0 flex flex-col overflow-hidden rounded-[1.1em] bg-card px-[0.9em] pb-[0.8em] pt-[1.5em] text-start text-card-foreground shadow-[0_18px_40px_-18px_rgba(0,0,0,.45)] ring-1 ring-black/5 [backface-visibility:hidden] [transform:rotateY(180deg)] dark:ring-white/10"
+                        className={cx(
+                          "absolute inset-0 flex flex-col overflow-hidden rounded-[1.1em] bg-card px-[0.9em] pb-[0.8em] pt-[1.5em] text-start text-card-foreground [backface-visibility:hidden] [transform:rotateY(180deg)]",
+                          m.isAdmin
+                            ? "admin-card-glow"
+                            : "shadow-[0_18px_40px_-18px_rgba(0,0,0,.45)] ring-1 ring-black/5 dark:ring-white/10",
+                        )}
                       >
                         <div
                           aria-hidden="true"
                           className="absolute left-1/2 top-[0.55em] h-[0.42em] w-[26%] -translate-x-1/2 rounded-full bg-background shadow-[inset_0_1px_2px_rgba(0,0,0,.45)]"
                         />
                         <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-[0.55em] font-semibold uppercase tracking-[0.16em] rtl:font-sans rtl:tracking-normal" style={{ color: accent }}>
-                            {labels.about}
-                          </span>
+                          {m.isAdmin ? (
+                            <span className="admin-badge-shimmer inline-flex items-center gap-[0.3em] rounded-full px-[0.65em] py-[0.15em] font-mono text-[0.5em] font-extrabold uppercase tracking-[0.14em] text-[#1c1404]">
+                              <CrownIcon className="size-[1.1em] shrink-0" />
+                              {m.role}
+                            </span>
+                          ) : (
+                            <span className="font-mono text-[0.55em] font-semibold uppercase tracking-[0.16em] rtl:font-sans rtl:tracking-normal" style={{ color: accent }}>
+                              {labels.about}
+                            </span>
+                          )}
                           <span className="font-mono text-[0.5em] text-muted-foreground">No. {number}</span>
                         </div>
                         <p className="mt-[0.5em] text-[1.06em] font-semibold leading-tight">{m.name}</p>

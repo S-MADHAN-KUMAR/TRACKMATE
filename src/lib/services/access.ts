@@ -59,7 +59,7 @@ export async function listYourTeams(user: Actor): Promise<YourTeam[]> {
   const teamIds = myTeams.map((t) => t.id);
   const db = await getDb();
 
-  const [memberRows, issueCounts] = await Promise.all([
+  const [memberRows, adminRows, issueCounts] = await Promise.all([
     db
       .select({
         teamId: teamMembers.teamId,
@@ -74,6 +74,19 @@ export async function listYourTeams(user: Actor): Promise<YourTeam[]> {
       .from(teamMembers)
       .innerJoin(users, eq(users.id, teamMembers.userId))
       .where(and(inArray(teamMembers.teamId, teamIds), eq(users.active, true)))
+      .orderBy(asc(users.name)),
+    db
+      .select({
+        id: users.id,
+        name: users.name,
+        username: users.username,
+        email: users.email,
+        avatarUrl: users.avatarUrl,
+        role: users.role,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(and(eq(users.role, "admin"), eq(users.active, true)))
       .orderBy(asc(users.name)),
     db
       .select({
@@ -95,23 +108,31 @@ export async function listYourTeams(user: Actor): Promise<YourTeam[]> {
   }
 
   const membersByTeam = Map.groupBy(memberRows, (m) => m.teamId);
-  return myTeams.map((team) => ({
-    ...team,
-    members: (membersByTeam.get(team.id) ?? []).map((m) => {
-      const counts = countsMap.get(`${team.id}:${m.id}`);
-      return {
-        id: m.id,
-        name: m.name,
-        username: m.username,
-        email: m.email,
-        avatarUrl: m.avatarUrl,
-        role: m.role,
-        createdAt: m.createdAt,
-        open: counts?.open ?? 0,
-        done: counts?.done ?? 0,
-      };
-    }),
-  }));
+  return myTeams.map((team) => {
+    const seen = new Set<string>();
+    const combined = [...adminRows, ...(membersByTeam.get(team.id) ?? [])].filter((m) => {
+      if (seen.has(m.id)) return false;
+      seen.add(m.id);
+      return true;
+    });
+    return {
+      ...team,
+      members: combined.map((m) => {
+        const counts = countsMap.get(`${team.id}:${m.id}`);
+        return {
+          id: m.id,
+          name: m.name,
+          username: m.username,
+          email: m.email,
+          avatarUrl: m.avatarUrl,
+          role: m.role,
+          createdAt: m.createdAt,
+          open: counts?.open ?? 0,
+          done: counts?.done ?? 0,
+        };
+      }),
+    };
+  });
 }
 
 export type RankEntry = {

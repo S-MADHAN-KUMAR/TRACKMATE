@@ -7,7 +7,7 @@ import { addComment, deleteComment, deleteIssue, markRead, updateIssue } from "@
 import type { getIssue, TeamMeta } from "@/lib/services/issues";
 import { FastLink } from "./fast-link";
 import { cardV, viewV } from "./fernly";
-import { Avatar, Dot } from "./icons";
+import { AdminBadge, Avatar, Dot } from "./icons";
 import { AssigneePicker, LabelPicker, PriorityPicker, ProjectPicker, StatusPicker } from "./pickers";
 import { useRememberMeta } from "./team-meta";
 import { useAct } from "./toast";
@@ -48,7 +48,7 @@ export function IssueDetail({
   const remove = (id: string) => startTransition(async () => { apply({ removed: id }); await act(deleteComment(id), "Comment deleted"); });
   const comment = (body: string, failed: () => void) =>
     startTransition(async () => {
-      apply({ comment: { id: crypto.randomUUID(), body, createdAt: new Date(), authorId: me.id, authorName: me.name, authorAvatarUrl: me.avatarUrl ?? null } });
+      apply({ comment: { id: crypto.randomUUID(), body, createdAt: new Date(), authorId: me.id, authorName: me.name, authorAvatarUrl: me.avatarUrl ?? null, authorRole: me.role === "admin" ? "admin" : "member" } });
       if (!(await act(addComment(issue.id, body)))) failed();
     });
 
@@ -104,15 +104,23 @@ export function IssueDetail({
                 f.kind === "activity" ? (
                   <li key={f.id} className="flex items-center gap-2.5 px-1 text-[13.5px] text-[var(--fy-muted-fg)]">
                     <Avatar name={f.actorName ?? "Former user"} src={f.actorAvatarUrl} size={24} />
-                    <p className="min-w-0 wrap-anywhere">
-                      <span className="font-semibold text-[var(--fy-fg)]">{f.actorName ?? "Former user"}</span> {f.text} · <Ago date={f.at} />
+                    <p className="flex min-w-0 flex-wrap items-center gap-1.5 wrap-anywhere">
+                      <span className="font-semibold text-[var(--fy-fg)]">{f.actorName ?? "Former user"}</span>
+                      {f.actorRole === "admin" ? <AdminBadge /> : null}
+                      <span>{f.text} · <Ago date={f.at} /></span>
                     </p>
                   </li>
                 ) : (
-                  <li key={f.id} className="rounded-lg bg-[var(--fy-muted)] p-3.5">
+                  <li
+                    key={f.id}
+                    className={`rounded-lg bg-[var(--fy-muted)] p-3.5 ${
+                      f.authorRole === "admin" ? "ring-1 ring-amber-500/35" : ""
+                    }`}
+                  >
                     <div className="mb-2 flex items-center gap-2.5">
                       <Avatar name={f.authorName ?? "Former user"} src={f.authorAvatarUrl} size={28} />
                       <span className="text-[14px] font-semibold">{f.authorName ?? "Former user"}</span>
+                      {f.authorRole === "admin" ? <AdminBadge /> : null}
                       <span className="text-[12.5px] text-[var(--fy-faint)]"><Ago date={f.at} /></span>
                       {(f.authorId === me.id || me.role === "admin") ? (
                         <button

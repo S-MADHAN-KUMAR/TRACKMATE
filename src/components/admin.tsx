@@ -1,5 +1,5 @@
 "use client";
-import Link from "next/link";
+import { FastLink } from "./fast-link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Check, Copy, Plus, Search, Shuffle, Upload, UserPlus } from "lucide-react";
@@ -252,7 +252,7 @@ export function TeamsTable({ teams, people }: { teams: AdminTeam[]; people: { id
               <Dot color={x.color} size={12} />
               <div className="min-w-44 flex-1">
                 <p className="text-[15px] font-semibold">
-                  {x.archived ? x.name : <Link className="hover:text-[var(--fy-text)] hover:underline" href={`/team/${x.key}`}>{x.name}</Link>}
+                  {x.archived ? x.name : <FastLink className="hover:text-[var(--fy-text)] hover:underline" href={`/team/${x.key}`}>{x.name}</FastLink>}
                   {x.archived ? <span className="ml-2 text-xs font-medium text-[var(--fy-faint)]">Archived</span> : null}
                 </p>
                 <p className="mt-0.5 text-[13px] text-[var(--fy-muted-fg)]">

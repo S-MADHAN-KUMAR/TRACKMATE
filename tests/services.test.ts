@@ -158,24 +158,28 @@ describe("issues", () => {
   it("scopes your teams strictly to the teams a member belongs to", async () => {
     const annTeams = await listYourTeams(ann);
     expect(annTeams.map((t) => t.key)).toEqual(["ENG"]);
-    expect(annTeams[0].members.map((m) => m.username)).toEqual(["ann"]);
-    expect(annTeams[0].members[0]).toMatchObject({ open: 0, done: 1 });
+    expect(annTeams[0].members.map((m) => m.username)).toEqual(["root", "ann"]);
+    expect(annTeams[0].members.find((m) => m.username === "ann")).toMatchObject({ open: 0, done: 1 });
 
     const bobTeams = await listYourTeams(bob);
     expect(bobTeams.map((t) => t.key)).toEqual(["OPS"]);
-    expect(bobTeams[0].members.map((m) => m.username)).toEqual(["bob"]);
+    expect(bobTeams[0].members.map((m) => m.username)).toEqual(["root", "bob"]);
 
     const rootTeams = await listYourTeams(root);
     expect(rootTeams.map((t) => t.key)).toEqual(["ENG", "OPS"]);
-    expect(rootTeams.find((t) => t.key === "ENG")?.members.map((m) => m.username)).toEqual(["ann"]);
-    expect(rootTeams.find((t) => t.key === "OPS")?.members.map((m) => m.username)).toEqual(["bob"]);
+    expect(rootTeams.find((t) => t.key === "ENG")?.members.map((m) => m.username)).toEqual(["root", "ann"]);
+    expect(rootTeams.find((t) => t.key === "OPS")?.members.map((m) => m.username)).toEqual(["root", "bob"]);
 
     // Deactivated members are excluded from the team lanyard rail.
     await add("eve", [eng]);
     const eveId = await idOf("eve");
-    expect((await listYourTeams(ann))[0].members.map((m) => m.username)).toEqual(["ann", "eve"]);
+    expect((await listYourTeams(ann))[0].members.map((m) => m.username)).toEqual(["root", "ann", "eve"]);
     await admin.updateUser(root, eveId, { name: "eve", email: "eve@example.com", role: "member", active: false, teamIds: [eng] });
-    expect((await listYourTeams(ann))[0].members.map((m) => m.username)).toEqual(["ann"]);
+    expect((await listYourTeams(ann))[0].members.map((m) => m.username)).toEqual(["root", "ann"]);
+    // Admins added explicitly to team_members are not duplicated.
+    await admin.saveTeam(root, eng, { name: "ENG", key: "ENG", color: "#2f7d5b", memberIds: [root.id, ann.id] });
+    expect((await listYourTeams(ann))[0].members.map((m) => m.username)).toEqual(["root", "ann"]);
+    await admin.saveTeam(root, eng, { name: "ENG", key: "ENG", color: "#2f7d5b", memberIds: [ann.id] });
   });
 
   it("ranks team members by completed issues and close speed, strictly scoped per team", async () => {

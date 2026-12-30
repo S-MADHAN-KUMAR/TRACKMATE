@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { FastLink } from "@/components/fast-link";
 import { ArrowUpRight } from "lucide-react";
 import { ResetRequests } from "@/components/admin";
 import { Dot } from "@/components/icons";
@@ -35,7 +35,7 @@ export default async function AdminHome() {
           >
             <div className="flex items-start justify-between gap-2">
               <dt className="text-[14.5px] font-medium tracking-[-0.015em] sm:text-[15.5px]">{s.label}</dt>
-              <Link
+              <FastLink
                 href={s.href}
                 aria-label={`Open ${s.label}`}
                 className={`fy-focus grid h-8 w-8 shrink-0 place-items-center rounded-lg transition-transform hover:rotate-45 ${
@@ -45,7 +45,7 @@ export default async function AdminHome() {
                 }`}
               >
                 <ArrowUpRight className="h-4 w-4" />
-              </Link>
+              </FastLink>
             </div>
             <dd className={`mt-auto pt-2.5 text-[36px] font-semibold leading-none tracking-[-0.04em] sm:text-[42px] ${s.bad ? "text-[var(--fy-rose)]" : ""}`}>
               {s.n}
@@ -60,18 +60,18 @@ export default async function AdminHome() {
           <ul className="panel divide-y divide-[var(--fy-border)] overflow-hidden">
             {o.teams.map((t) => (
               <li key={t.id}>
-                <Link href={`/team/${t.key}`} className="flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-[var(--fy-muted)]">
+                <FastLink href={`/team/${t.key}`} className="flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-[var(--fy-muted)]">
                   <Dot color={t.color} size={11} />
                   <span className="flex-1 text-[14.5px] font-semibold">{t.name}</span>
                   <span className="text-[13.5px] text-[var(--fy-muted-fg)]">{t.memberIds.length} {t.memberIds.length === 1 ? "member" : "members"}</span>
                   <span className="rounded-md bg-[var(--fy-soft)] px-2.5 py-0.5 text-[12px] font-semibold text-[var(--fy-text)] tabular-nums">{t.open} open</span>
-                </Link>
+                </FastLink>
               </li>
             ))}
           </ul>
         ) : (
           <div className="panel p-5 text-[14.5px] text-[var(--fy-muted-fg)]">
-            No teams yet. <Link href="/admin/teams" className="font-semibold text-[var(--fy-text)] underline underline-offset-4">Create your first team</Link>, then add people to it.
+            No teams yet. <FastLink href="/admin/teams" className="font-semibold text-[var(--fy-text)] underline underline-offset-4">Create your first team</FastLink>, then add people to it.
           </div>
         )}
       </section>

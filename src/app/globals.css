@@ -416,6 +416,29 @@
     --color-ring: var(--fy-600);
   }
 
+  .admin-card-glow {
+    box-shadow:
+      0 0 0 1.5px rgb(245 158 11 / 0.68),
+      0 0 20px -2px rgb(245 158 11 / 0.34),
+      0 0 32px -8px rgb(251 191 36 / 0.18),
+      0 18px 40px -18px rgb(0 0 0 / 0.52);
+  }
+
+  .admin-badge-shimmer {
+    background: linear-gradient(110deg, #b45309 0%, #f59e0b 32%, #fef08a 50%, #f59e0b 68%, #b45309 100%);
+    background-size: 220% 100%;
+    box-shadow:
+      0 0 11px -1px rgb(245 158 11 / 0.48),
+      0 0 0 1px rgb(254 240 138 / 0.6) inset;
+    animation: admin-badge-sweep 3.6s ease-in-out infinite;
+  }
+
+  .admin-avatar-glow {
+    box-shadow:
+      0 0 0 0.22em rgb(251 191 36 / 0.88),
+      0 0 14px -1px rgb(245 158 11 / 0.42);
+  }
+
   /* Podium Rank Board tokens (follows manual :root.fy-dark toggle) */
   .rb-board {
     --rb-gold-bg: linear-gradient(180deg, #cf9114 0%, #8a5c08 100%);
@@ -441,6 +464,101 @@
     --rb-bronze-crown: #df7d2b;
     --rb-badge-bg: #111315;
   }
+  /* Geometric circle/triangle/square route loader (used by AppLoader) */
+  .loader {
+    --path: var(--fy-muted-fg);
+    --dot: var(--fy-mark);
+    --duration: 3s;
+    width: 44px;
+    height: 44px;
+    position: relative;
+    display: inline-block;
+    margin: 0 14px;
+  }
+  .loader::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    position: absolute;
+    display: block;
+    background: var(--dot);
+    top: 37px;
+    left: 19px;
+    transform: translate(-18px, -18px);
+    animation: dotRect var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
+  }
+  .loader svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+  .loader svg rect,
+  .loader svg polygon,
+  .loader svg circle {
+    fill: none;
+    stroke: var(--path);
+    stroke-width: 10px;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+  }
+  .loader svg polygon {
+    stroke-dasharray: 145 76 145 76;
+    stroke-dashoffset: 0;
+    animation: pathTriangle var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
+  }
+  .loader svg rect {
+    stroke-dasharray: 192 64 192 64;
+    stroke-dashoffset: 0;
+    animation: pathRect var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
+  }
+  .loader svg circle {
+    stroke-dasharray: 150 50 150 50;
+    stroke-dashoffset: 75;
+    animation: pathCircle var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
+  }
+  .loader.triangle {
+    width: 48px;
+  }
+  .loader.triangle::before {
+    left: 21px;
+    transform: translate(-10px, -18px);
+    animation: dotTriangle var(--duration) cubic-bezier(0.785, 0.135, 0.15, 0.86) infinite;
+  }
+}
+
+@keyframes pathTriangle {
+  33% { stroke-dashoffset: 74; }
+  66% { stroke-dashoffset: 147; }
+  100% { stroke-dashoffset: 221; }
+}
+@keyframes dotTriangle {
+  33% { transform: translate(0, 0); }
+  66% { transform: translate(10px, -18px); }
+  100% { transform: translate(-10px, -18px); }
+}
+@keyframes pathRect {
+  25% { stroke-dashoffset: 64; }
+  50% { stroke-dashoffset: 128; }
+  75% { stroke-dashoffset: 192; }
+  100% { stroke-dashoffset: 256; }
+}
+@keyframes dotRect {
+  25% { transform: translate(0, 0); }
+  50% { transform: translate(18px, -18px); }
+  75% { transform: translate(0, -36px); }
+  100% { transform: translate(-18px, -18px); }
+}
+@keyframes pathCircle {
+  25% { stroke-dashoffset: 125; }
+  50% { stroke-dashoffset: 175; }
+  75% { stroke-dashoffset: 225; }
+  100% { stroke-dashoffset: 275; }
+}
+
+@keyframes admin-badge-sweep {
+  0% { background-position: 100% 0; }
+  100% { background-position: -120% 0; }
 }
 
 @media (prefers-reduced-motion: reduce) {

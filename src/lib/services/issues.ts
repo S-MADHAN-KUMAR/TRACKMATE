@@ -115,10 +115,10 @@ export async function getIssue(user: Actor, identifier: string) {
     selectIssues(where, [asc(issues.id)], 1),
     db.select({ description: issues.description, createdAt: issues.createdAt, creatorId: issues.creatorId, creatorName: users.name })
       .from(issues).leftJoin(users, eq(users.id, issues.creatorId)).where(where),
-    db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorId: comments.authorId, authorName: users.name, authorAvatarUrl: users.avatarUrl })
+    db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorId: comments.authorId, authorName: users.name, authorAvatarUrl: users.avatarUrl, authorRole: users.role })
       .from(comments).leftJoin(users, eq(users.id, comments.authorId)).where(inArray(comments.issueId, thisIssue))
       .orderBy(desc(comments.createdAt)).limit(200),
-    db.select({ id: activity.id, text: activity.text, createdAt: activity.createdAt, actorName: users.name, actorAvatarUrl: users.avatarUrl })
+    db.select({ id: activity.id, text: activity.text, createdAt: activity.createdAt, actorName: users.name, actorAvatarUrl: users.avatarUrl, actorRole: users.role })
       .from(activity).leftJoin(users, eq(users.id, activity.actorId)).where(inArray(activity.issueId, thisIssue))
       .orderBy(desc(activity.createdAt)).limit(100),
     db.select({ id: notifications.id }).from(notifications)

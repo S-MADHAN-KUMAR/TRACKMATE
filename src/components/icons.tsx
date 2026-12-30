@@ -104,6 +104,17 @@ export const Dot = ({ color, size = 10 }: { color: string; size?: number }) => (
   <span aria-hidden style={{ background: color, width: size, height: size }} className="inline-block shrink-0 rounded-full" />
 );
 
+export function AdminBadge({ label = "Admin" }: { label?: string }) {
+  return (
+    <span className="admin-badge-shimmer inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#1c1404]">
+      <svg viewBox="0 0 16 16" aria-hidden="true" className="size-3 shrink-0" fill="currentColor">
+        <path d="M2 12.2 1.2 4.6l3.4 2.7L8 3l3.4 4.3 3.4-2.7-.8 7.6H2Zm.3 1.3h11.4v1.1H2.3v-1.1Z" />
+      </svg>
+      {label}
+    </span>
+  );
+}
+
 const PATHS = {
   home: "M2.5 7.5 8 3l5.5 4.5V13a.5.5 0 0 1-.5.5h-3.2V10H6.2v3.5H3a.5.5 0 0 1-.5-.5z",
   inbox: "M2.5 9.5 4.3 3.5h7.4l1.8 6v3h-11zM2.5 9.5h3l1 1.5h3l1-1.5h3",

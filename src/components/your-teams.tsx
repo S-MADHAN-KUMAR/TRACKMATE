@@ -19,6 +19,7 @@ function toLanyardMembers(team: YourTeam): LanyardMember[] {
       id: `${team.id}:${m.id}`,
       name: m.name,
       role: m.role === "admin" ? "Admin" : "Member",
+      isAdmin: m.role === "admin",
       avatar: resolveAvatar(m.name, m.avatarUrl) ?? undefined,
       accent: team.color,
       location: `@${m.username}`,

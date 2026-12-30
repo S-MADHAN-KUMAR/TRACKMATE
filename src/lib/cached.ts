@@ -1,7 +1,7 @@
 import "server-only";
 import { unstable_cache } from "next/cache";
 import { assertTeam, getRankBoard, listYourTeams, teamsFor, type Actor, type Team } from "./services/access";
-import { listLabels, listTeams } from "./services/admin";
+import { listAudit, listLabels, listTeams } from "./services/admin";
 import { getDashboardData } from "./services/dashboard";
 import {
   getIssue,
@@ -120,6 +120,12 @@ const loadAdminLabelsCached = unstable_cache(
   { tags: [META_TAG], revalidate: 300 },
 );
 
+const loadAdminAuditCached = unstable_cache(
+  async () => listAudit({ id: "", role: "admin" }),
+  ["admin-audit"],
+  { tags: [ISSUES_TAG, META_TAG], revalidate: 30 },
+);
+
 /** A team's people, projects and labels, for display. Access is checked every time and never cached. */
 export async function teamMetaCached(user: Actor, teamId: string) {
   await assertTeam(user, { id: teamId });
@@ -198,4 +204,10 @@ export async function adminTeamsCached(user: Actor) {
 export async function adminLabelsCached(user: Actor) {
   if (user.role !== "admin") return listLabels(user);
   return loadAdminLabelsCached();
+}
+
+export async function adminAuditCached(user: Actor) {
+  if (user.role !== "admin") return listAudit(user);
+  const rows = await loadAdminAuditCached();
+  return rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt) }));
 }

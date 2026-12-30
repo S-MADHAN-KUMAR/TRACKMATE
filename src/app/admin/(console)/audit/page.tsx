@@ -1,11 +1,11 @@
 import { Ago } from "@/components/ui";
-import { listAudit } from "@/lib/services/admin";
+import { adminAuditCached } from "@/lib/cached";
 import { requireAdmin } from "@/lib/session";
 
 export const metadata = { title: "Audit log" };
 
 export default async function Page() {
-  const rows = await listAudit(await requireAdmin());
+  const rows = await adminAuditCached(await requireAdmin());
   return (
     <div className="space-y-4">
       <div>

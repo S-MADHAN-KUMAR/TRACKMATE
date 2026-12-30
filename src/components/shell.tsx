@@ -724,7 +724,7 @@ function MobileTabBar({
             const Icon = item.icon;
             return (
               <li key={item.href}>
-                <FastLink href={item.href} aria-current={on ? "page" : undefined} className={cell(on)}>
+                <FastLink shell href={item.href} aria-current={on ? "page" : undefined} className={cell(on)}>
                   {on ? <motion.span layoutId="fy-mob-pill" className="fy-primary absolute inset-0 rounded-lg" transition={{ type: "spring", bounce: 0, duration: 0.4 }} /> : null}
                   <Icon className="relative h-4 w-4" strokeWidth={1.85} />
                   <span className="relative">{item.label}</span>
