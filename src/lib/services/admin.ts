@@ -5,6 +5,7 @@ import { auditLog, issues, labels, resetRequests, sessions, teamMembers, teams, 
 import { OPEN_STATUSES } from "../constants";
 import { hashPassword, newTempPassword } from "../crypto";
 import { AppError } from "../errors";
+import { avatarsForGender, DEFAULT_AVATARS, randomDefaultAvatar } from "../theme";
 import { editUserSchema, labelSchema, newUserSchema, passwordSchema, profileSchema, teamSchema, uuid } from "../validation";
 import type { Actor } from "./access";
 import { createResetToken } from "./auth";
@@ -39,7 +40,7 @@ export async function listUsers(actor: Actor) {
   const db = await getDb();
   const [people, memberships, requests] = await Promise.all([
     db.select({
-      id: users.id, username: users.username, email: users.email, name: users.name, role: users.role, active: users.active,
+      id: users.id, username: users.username, email: users.email, name: users.name, avatarUrl: users.avatarUrl, gender: users.gender, role: users.role, active: users.active,
       mustChangePassword: users.mustChangePassword, createdAt: users.createdAt,
     }).from(users).orderBy(desc(users.active), asc(users.name)),
     db.select().from(teamMembers),
@@ -58,7 +59,13 @@ export async function createUser(actor: Actor, raw: z.input<typeof newUserSchema
   await assertFree(input);
   const db = await getDb();
   const [user] = await db.insert(users)
-    .values({ ...input, passwordHash: await hashPassword(password), mustChangePassword: true }).returning({ id: users.id });
+    .values({
+      ...input,
+      gender: input.gender ?? null,
+      avatarUrl: randomDefaultAvatar(input.gender),
+      passwordHash: await hashPassword(password),
+      mustChangePassword: true,
+    }).returning({ id: users.id });
   await setTeams(user.id, teamIds);
   await audit(actor, "Added user", { user: input.username, role: input.role });
   return { username: input.username, password };
@@ -73,7 +80,15 @@ export async function updateUser(actor: Actor, id: string, raw: z.input<typeof e
   const db = await getDb();
   const [before] = await db.select().from(users).where(eq(users.id, id));
   if (!before) throw new AppError("That user does not exist.");
-  await db.update(users).set(input).where(eq(users.id, id));
+  const patch: Partial<typeof users.$inferInsert> = { ...input };
+  if (input.gender) {
+    const pool = avatarsForGender(input.gender);
+    const isPreset = !before.avatarUrl || (DEFAULT_AVATARS as readonly string[]).includes(before.avatarUrl);
+    if (isPreset && (!before.avatarUrl || !pool.includes(before.avatarUrl))) {
+      patch.avatarUrl = randomDefaultAvatar(input.gender);
+    }
+  }
+  await db.update(users).set(patch).where(eq(users.id, id));
   await setTeams(id, teamIds);
   if (!input.active || input.role !== before.role) await db.delete(sessions).where(eq(sessions.userId, id));
   await audit(actor, "Updated user", { user: before.username, role: input.role, active: input.active });
@@ -165,7 +180,7 @@ export async function overview(actor: Actor) {
       overdue: sql<number>`count(*) filter (where ${open} and ${issues.dueDate} < current_date)::int`,
     }).from(issues).innerJoin(teams, eq(teams.id, issues.teamId)).where(eq(teams.archived, false)),
     listTeams(actor),
-    db.select({ id: users.id, name: users.name, username: users.username, createdAt: resetRequests.createdAt })
+    db.select({ id: users.id, name: users.name, username: users.username, avatarUrl: users.avatarUrl, createdAt: resetRequests.createdAt })
       .from(resetRequests).innerJoin(users, eq(users.id, resetRequests.userId)).orderBy(asc(resetRequests.createdAt)),
   ]);
   return { people: people.active, ...work, teams: teamRows.filter((t) => !t.archived), requests };
@@ -181,5 +196,7 @@ export async function listAudit(actor: Actor, limit = 100) {
 export async function updateProfile(user: Actor, raw: z.input<typeof profileSchema>) {
   const input = profileSchema.parse(raw);
   await assertFree(input, user.id);
-  await (await getDb()).update(users).set(input).where(eq(users.id, user.id));
+  const patch: { name: string; email: string; avatarUrl?: string | null } = { name: input.name, email: input.email };
+  if (input.avatarUrl !== undefined) patch.avatarUrl = input.avatarUrl;
+  await (await getDb()).update(users).set(patch).where(eq(users.id, user.id));
 }

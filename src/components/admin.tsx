@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
-import { Copy, Plus, Search, UserPlus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
+import { Check, Copy, Plus, Search, Shuffle, Upload, UserPlus } from "lucide-react";
 import { createUser, deleteLabel, dismissReset, issueResetLink, saveLabel, saveTeam, setTeamArchived, updateProfile, updateUser } from "@/app/actions";
 import { COLORS } from "@/lib/constants";
 import type { AdminTeam, AdminUser } from "@/lib/services/admin";
-import { Magnetic, ViewHead } from "./fernly";
+import { avatarsForGender, GENDER_LABEL, GENDERS, resolveAvatar, type Gender } from "@/lib/theme";
+import { Magnetic, PastelAvatar, ViewHead } from "./fernly";
 import { Avatar, Dot } from "./icons";
 import { useAct, useToast } from "./toast";
 import { Ago, CheckList, ColorField, Dialog, Field, Form } from "./ui";
@@ -44,7 +46,7 @@ function ResetLinkDialog({ username, token, onClose }: { username: string; token
   );
 }
 
-export function ResetRequests({ requests }: { requests: { id: string; name: string; username: string; createdAt: Date }[] }) {
+export function ResetRequests({ requests }: { requests: { id: string; name: string; username: string; avatarUrl?: string | null; createdAt: Date }[] }) {
   const act = useAct();
   const [link, setLink] = useState<{ username: string; token: string } | null>(null);
   return (
@@ -55,7 +57,7 @@ export function ResetRequests({ requests }: { requests: { id: string; name: stri
           <ul className="panel divide-y divide-[var(--fy-border)] overflow-hidden">
             {requests.map((r) => (
               <li key={r.id} className="flex flex-wrap items-center gap-3.5 px-5 py-3.5">
-                <Avatar name={r.name} size={36} />
+                <Avatar name={r.name} src={r.avatarUrl} size={36} />
                 <p className="flex-1 text-[14.5px]">
                   <span className="font-semibold">{r.name}</span>{" "}
                   <span className="text-[var(--fy-muted-fg)]">@{r.username} asked <Ago date={r.createdAt} /></span>
@@ -121,7 +123,7 @@ export function UsersTable({ users, teams, meId }: { users: AdminUser[]; teams: 
               <tr key={x.id} className={x.active ? "hover:bg-[var(--fy-muted)]/50" : "text-[var(--fy-muted-fg)] opacity-75"}>
                 <td className="td">
                   <div className="flex items-center gap-3">
-                    <Avatar name={x.name} size={36} />
+                    <Avatar name={x.name} src={x.avatarUrl} size={36} />
                     <div>
                       <p className="font-semibold">{x.name}</p>
                       <p className="text-xs text-[var(--fy-faint)]">@{x.username}</p>
@@ -167,7 +169,9 @@ export function UsersTable({ users, teams, meId }: { users: AdminUser[]; teams: 
             submit={u ? "Save changes" : "Add person"}
             onSubmit={async (d) => {
               const role = u?.id === meId ? "admin" : (val(d, "role") as "admin" | "member");
-              const base = { name: val(d, "name"), email: val(d, "email"), role, teamIds: all(d, "teamIds") };
+              const rawGender = val(d, "gender");
+              const gender: Gender | null | undefined = rawGender === "male" || rawGender === "female" ? rawGender : u ? undefined : null;
+              const base = { name: val(d, "name"), email: val(d, "email"), role, gender, teamIds: all(d, "teamIds") };
               if (u) {
                 if (await act(updateUser(u.id, { ...base, active: u.id === meId || d.has("active") }), "Changes saved")) setEditing(null);
               } else {
@@ -179,6 +183,18 @@ export function UsersTable({ users, teams, meId }: { users: AdminUser[]; teams: 
             {!u ? <Field label="Username" name="username" required autoFocus autoCapitalize="none" autoComplete="off" spellCheck={false} hint="They can sign in with this or their email." /> : null}
             <Field label="Email" name="email" type="email" required autoComplete="off" defaultValue={u?.email} />
             <Field label="Full name" name="name" required={!!u} maxLength={80} autoComplete="off" defaultValue={u?.name} hint={u ? undefined : "Optional. Uses the username if left empty."} />
+            <div>
+              <label className="label" htmlFor="ugender">Gender</label>
+              <select id="ugender" name="gender" className="input" required={!u} defaultValue={u?.gender ?? ""}>
+                <option value="" disabled={!u}>Select gender</option>
+                {GENDERS.map((g) => (
+                  <option key={g} value={g}>{GENDER_LABEL[g]}</option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-[var(--fy-faint)]">
+                Used to assign a matching default profile avatar and filter options in Settings.
+              </p>
+            </div>
             {!u ? <Field label="Temporary password" name="password" autoComplete="off" minLength={10} hint="Leave empty to generate one. They choose their own at first sign-in." /> : null}
             {u?.id !== meId ? (
               <div>
@@ -355,10 +371,177 @@ export function Labels({ labels }: { labels: { id: string; name: string; color: 
   );
 }
 
-export function ProfileForm({ name, email }: { name: string; email: string }) {
+const ALLOWED_UPLOAD_TYPES = new Set(["image/png", "image/jpeg", "image/webp"]);
+
+async function resizeAvatarFile(file: File): Promise<string> {
+  if (!ALLOWED_UPLOAD_TYPES.has(file.type)) {
+    throw new Error("Choose a PNG, JPEG, or WebP image.");
+  }
+  if (file.size > 10 * 1024 * 1024) {
+    throw new Error("Image must be smaller than 10 MB.");
+  }
+  const objectUrl = URL.createObjectURL(file);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Could not read that image file."));
+      el.src = objectUrl;
+    });
+    const size = 256;
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const sx = (img.naturalWidth - side) / 2;
+    const sy = (img.naturalHeight - side) / 2;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("Your browser could not process that image.");
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+    if (dataUrl.length > 240_000) throw new Error("Processed image is too large. Try a simpler image.");
+    return dataUrl;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
+
+export function ProfileForm({
+  name,
+  email,
+  avatarUrl,
+  gender,
+}: {
+  name: string;
+  email: string;
+  avatarUrl?: string | null;
+  gender?: Gender | null;
+}) {
   const act = useAct();
+  const toast = useToast();
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const avatarOptions = avatarsForGender(gender);
+  const initialAvatar = resolveAvatar(name, avatarUrl, gender);
+  const [selectedAvatar, setSelectedAvatar] = useState<string | null>(initialAvatar);
+  const [processing, setProcessing] = useState(false);
+
+  const isCustomUpload = Boolean(selectedAvatar?.startsWith("data:image/"));
+  const avatarChanged = selectedAvatar !== initialAvatar;
+
+  const onFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setProcessing(true);
+    try {
+      const dataUrl = await resizeAvatarFile(file);
+      setSelectedAvatar(dataUrl);
+    } catch (err) {
+      toast(err instanceof Error ? err.message : "Could not load that image.", true);
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const onRandom = () => {
+    const pool = avatarOptions.filter((u) => u !== selectedAvatar);
+    setSelectedAvatar(pool[Math.floor(Math.random() * pool.length)] ?? avatarOptions[0]);
+  };
+
   return (
-    <Form submit="Save changes" onSubmit={(d) => act(updateProfile({ name: val(d, "name"), email: val(d, "email") }), "Profile saved")}>
+    <Form
+      submit="Save changes"
+      onSubmit={async (d) => {
+        const payload: { name: string; email: string; avatarUrl?: string | null } = {
+          name: val(d, "name"),
+          email: val(d, "email"),
+        };
+        if (avatarChanged || avatarUrl == null) payload.avatarUrl = selectedAvatar;
+        const ok = await act(updateProfile(payload), "Profile saved");
+        if (ok) router.refresh();
+      }}
+    >
+      <div className="rounded-xl border border-[var(--fy-border)] bg-[var(--fy-muted)]/60 p-4">
+        <div className="flex flex-wrap items-center gap-4">
+          <PastelAvatar name={name} src={selectedAvatar} size={68} ring="var(--fy-card)" className="shadow-sm" />
+          <div className="min-w-0 flex-1">
+            <p className="text-[14px] font-semibold">Profile photo</p>
+            <p className="mt-0.5 text-[12.5px] text-[var(--fy-muted-fg)]">
+              Pick one of the default avatars or upload your own PNG, JPEG, or WebP.
+              {avatarChanged ? <span className="ml-1.5 font-medium text-[var(--fy-text)]">Save changes to apply.</span> : null}
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                className="hidden"
+                onChange={onFileChange}
+              />
+              <button
+                type="button"
+                disabled={processing}
+                onClick={() => fileRef.current?.click()}
+                className="btn fy-ghost h-8 px-3 text-[12.5px]"
+              >
+                <Upload className="size-3.5" />
+                {processing ? "Processing…" : "Upload your own"}
+              </button>
+              <button
+                type="button"
+                onClick={onRandom}
+                className="btn fy-ghost h-8 px-3 text-[12.5px]"
+              >
+                <Shuffle className="size-3.5" />
+                Random
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4">
+          <p className="mb-2 text-[12px] font-medium text-[var(--fy-muted-fg)]">
+            {gender === "female" ? "Female avatars" : gender === "male" ? "Male avatars" : "Default avatars"}
+            {isCustomUpload ? " (using your uploaded photo)" : ""}
+          </p>
+          <div
+            role="radiogroup"
+            aria-label={gender === "female" ? "Female avatars" : gender === "male" ? "Male avatars" : "Default avatars"}
+            className={`grid grid-cols-4 gap-2.5 ${avatarOptions.length > 4 ? "sm:grid-cols-8" : "max-w-md"}`}
+          >
+            {avatarOptions.map((url, idx) => {
+              const on = selectedAvatar === url;
+              return (
+                <button
+                  key={url}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  aria-label={`Default avatar ${idx + 1}`}
+                  onClick={() => setSelectedAvatar(url)}
+                  className={`fy-focus relative aspect-square w-full overflow-hidden rounded-full transition-[transform,box-shadow] duration-200 hover:scale-105 ${
+                    on
+                      ? "ring-2 ring-[var(--fy-600)] ring-offset-2 ring-offset-[var(--fy-card)]"
+                      : "opacity-85 hover:opacity-100"
+                  }`}
+                >
+                  <img src={url} alt="" draggable={false} className="size-full object-cover select-none" />
+                  {on ? (
+                    <span
+                      aria-hidden="true"
+                      className="absolute bottom-0.5 right-0.5 grid size-5 place-items-center rounded-full bg-[var(--fy-700)] text-white shadow ring-2 ring-[var(--fy-card)]"
+                    >
+                      <Check className="size-3" strokeWidth={2.8} />
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Full name" name="name" required maxLength={80} defaultValue={name} autoComplete="name" />
         <Field label="Email" name="email" type="email" required defaultValue={email} autoComplete="email" />

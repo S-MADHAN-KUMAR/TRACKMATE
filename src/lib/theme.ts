@@ -1,4 +1,11 @@
 export type Theme = "light" | "dark";
+export type Gender = "male" | "female";
+
+export const GENDERS: readonly Gender[] = ["male", "female"];
+export const GENDER_LABEL: Record<Gender, string> = {
+  male: "Male",
+  female: "Female",
+};
 
 export const THEME_COOKIE = "tm_theme";
 export const ACCENT_COOKIE = "tm_accent";
@@ -23,6 +30,45 @@ export const AVATAR_TINTS = [
   "#fde2c4",
   "#d8eccb",
 ];
+
+export const FEMALE_AVATARS = [
+  "/avatars/avatar-1.jpg",
+  "/avatars/avatar-3.jpg",
+  "/avatars/avatar-4.jpg",
+  "/avatars/avatar-8.jpg",
+] as const;
+
+export const MALE_AVATARS = [
+  "/avatars/avatar-2.jpg",
+  "/avatars/avatar-5.jpg",
+  "/avatars/avatar-6.jpg",
+  "/avatars/avatar-7.jpg",
+] as const;
+
+export const DEFAULT_AVATARS = [...FEMALE_AVATARS, ...MALE_AVATARS] as const;
+
+export function avatarsForGender(gender?: Gender | null): readonly string[] {
+  if (gender === "female") return FEMALE_AVATARS;
+  if (gender === "male") return MALE_AVATARS;
+  return DEFAULT_AVATARS;
+}
+
+export function defaultAvatarFor(seed: string, gender?: Gender | null): string {
+  const pool = avatarsForGender(gender);
+  const sum = [...seed].reduce((acc, ch, i) => acc + (ch.codePointAt(0) ?? 0) * (i + 1), 0);
+  return pool[Math.abs(sum) % pool.length];
+}
+
+export function resolveAvatar(name: string | null, avatarUrl?: string | null, gender?: Gender | null): string | null {
+  if (avatarUrl) return avatarUrl;
+  if (!name || name === "Former user") return null;
+  return defaultAvatarFor(name, gender);
+}
+
+export function randomDefaultAvatar(gender?: Gender | null): string {
+  const pool = avatarsForGender(gender);
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 
 export function normalizeTheme(value?: string | null): Theme {
   return value === "dark" ? "dark" : "light";

@@ -13,7 +13,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const summary = getShellSummary(teamIds).catch(() => ({ open: 0, pct: 0 }));
   return (
     <Shell
-      user={{ name: user.name, username: user.username, email: user.email, role: user.role }}
+      user={{ name: user.name, username: user.username, email: user.email, role: user.role, avatarUrl: user.avatarUrl }}
       unread={unread}
       notices={notices}
       summary={summary}

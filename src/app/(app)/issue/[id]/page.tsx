@@ -17,5 +17,5 @@ export default async function IssuePage({ params }: Props) {
     getIssue(user, id),
     assertTeam(user, { key: id.split("-")[0] }).then((team) => teamMetaCached(user, team.id)),
   ]).catch((e) => { if (e instanceof AppError) notFound(); throw e; });
-  return <IssueDetail key={data.issue.id} data={data} meta={meta} me={{ id: user.id, role: user.role, name: user.name }} />;
+  return <IssueDetail key={data.issue.id} data={data} meta={meta} me={{ id: user.id, role: user.role, name: user.name, avatarUrl: user.avatarUrl }} />;
 }

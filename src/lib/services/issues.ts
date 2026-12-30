@@ -115,10 +115,10 @@ export async function getIssue(user: Actor, identifier: string) {
     selectIssues(where, [asc(issues.id)], 1),
     db.select({ description: issues.description, createdAt: issues.createdAt, creatorId: issues.creatorId, creatorName: users.name })
       .from(issues).leftJoin(users, eq(users.id, issues.creatorId)).where(where),
-    db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorId: comments.authorId, authorName: users.name })
+    db.select({ id: comments.id, body: comments.body, createdAt: comments.createdAt, authorId: comments.authorId, authorName: users.name, authorAvatarUrl: users.avatarUrl })
       .from(comments).leftJoin(users, eq(users.id, comments.authorId)).where(inArray(comments.issueId, thisIssue))
       .orderBy(desc(comments.createdAt)).limit(200),
-    db.select({ id: activity.id, text: activity.text, createdAt: activity.createdAt, actorName: users.name })
+    db.select({ id: activity.id, text: activity.text, createdAt: activity.createdAt, actorName: users.name, actorAvatarUrl: users.avatarUrl })
       .from(activity).leftJoin(users, eq(users.id, activity.actorId)).where(inArray(activity.issueId, thisIssue))
       .orderBy(desc(activity.createdAt)).limit(100),
     db.select({ id: notifications.id }).from(notifications)
@@ -258,7 +258,7 @@ export async function inbox(user: Actor) {
   const db = await getDb();
   return db.select({
     id: notifications.id, text: notifications.text, readAt: notifications.readAt, createdAt: notifications.createdAt,
-    actorName: users.name, title: issues.title, number: issues.number, teamKey: teams.key, status: issues.status,
+    actorName: users.name, actorAvatarUrl: users.avatarUrl, title: issues.title, number: issues.number, teamKey: teams.key, status: issues.status,
   }).from(notifications)
     .innerJoin(issues, eq(issues.id, notifications.issueId))
     .innerJoin(teams, eq(teams.id, issues.teamId))

@@ -35,7 +35,7 @@ export default async function Inbox() {
                 href={`/issue/${n.teamKey}-${n.number}`}
                 className={`flex items-center gap-3.5 px-4 py-3 transition-colors hover:bg-[var(--fy-muted)] ${!n.readAt ? "bg-[var(--fy-soft)]/70" : ""}`}
               >
-                <Avatar name={n.actorName ?? "Former user"} size={36} />
+                <Avatar name={n.actorName ?? "Former user"} src={n.actorAvatarUrl} size={36} />
                 <div className="min-w-0 flex-1">
                   <p className={`truncate text-[14.5px] ${n.readAt ? "font-medium" : "font-semibold"}`}>{n.title}</p>
                   <p className="mt-0.5 truncate text-[13px] text-[var(--fy-muted-fg)]">

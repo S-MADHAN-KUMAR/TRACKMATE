@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.fy-dark, .fy-dark *));
 
 :root {
   --fy-a: #1d7347;
@@ -79,6 +80,15 @@
   --color-fy-soft: var(--fy-soft);
   --color-fy-text: var(--fy-text);
   --color-fy-mark: var(--fy-mark);
+
+  /* Semantic tokens for components like LanyardTeam */
+  --color-background: var(--fy-bg);
+  --color-foreground: var(--fy-fg);
+  --color-card: var(--fy-card);
+  --color-card-foreground: var(--fy-fg);
+  --color-muted-foreground: var(--fy-muted-fg);
+  --color-border: var(--fy-border);
+  --color-ring: var(--fy-600);
 
   /* Trackmate semantic aliases mapped cleanly onto the theme palette */
   --color-bg: var(--fy-bg);
@@ -392,6 +402,44 @@
   }
   .td {
     @apply px-4 py-3 align-middle text-[14px];
+  }
+
+  /* Scoped theme tokens for LanyardTeam (follows manual :root.fy-dark toggle) */
+  [data-slot="lanyard-team"] {
+    --color-background: var(--fy-bg);
+    --color-foreground: var(--fy-fg);
+    --color-card: var(--fy-card);
+    --color-card-foreground: var(--fy-fg);
+    --color-muted: var(--fy-muted);
+    --color-muted-foreground: var(--fy-muted-fg);
+    --color-border: var(--fy-border);
+    --color-ring: var(--fy-600);
+  }
+
+  /* Podium Rank Board tokens (follows manual :root.fy-dark toggle) */
+  .rb-board {
+    --rb-gold-bg: linear-gradient(180deg, #cf9114 0%, #8a5c08 100%);
+    --rb-gold-ink: #fff4d1;
+    --rb-gold-crown: #f5b82e;
+    --rb-silver-bg: linear-gradient(180deg, #7c8591 0%, #4d545e 100%);
+    --rb-silver-ink: #eef2f6;
+    --rb-silver-crown: #cbd5e1;
+    --rb-bronze-bg: linear-gradient(180deg, #9c5922 0%, #5e310c 100%);
+    --rb-bronze-ink: #ffe8d2;
+    --rb-bronze-crown: #e58e40;
+    --rb-badge-bg: #16181b;
+  }
+  :root.fy-dark .rb-board {
+    --rb-gold-bg: linear-gradient(180deg, #b88212 0%, #684505 100%);
+    --rb-gold-ink: #f5b82e;
+    --rb-gold-crown: #f5b82e;
+    --rb-silver-bg: linear-gradient(180deg, #4b525c 0%, #2a2e34 100%);
+    --rb-silver-ink: #c6cdd6;
+    --rb-silver-crown: #c6cdd6;
+    --rb-bronze-bg: linear-gradient(180deg, #784214 0%, #3b1f06 100%);
+    --rb-bronze-ink: #df7d2b;
+    --rb-bronze-crown: #df7d2b;
+    --rb-badge-bg: #111315;
   }
 }
 

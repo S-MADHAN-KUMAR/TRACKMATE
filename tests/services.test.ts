@@ -2,12 +2,13 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { getDb } from "@/db";
 import { runMigrations } from "@/db/migrate";
-import { teams, users } from "@/db/schema";
+import { issues as issuesTable, teams, users } from "@/db/schema";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
-import type { Actor } from "@/lib/services/access";
+import { getRankBoard, listYourTeams, type Actor } from "@/lib/services/access";
 import * as admin from "@/lib/services/admin";
 import * as auth from "@/lib/services/auth";
 import * as issues from "@/lib/services/issues";
+import { DEFAULT_AVATARS, FEMALE_AVATARS, MALE_AVATARS } from "@/lib/theme";
 import * as projects from "@/lib/services/projects";
 
 let root: Actor, ann: Actor, bob: Actor, eng: string, ops: string;
@@ -152,5 +153,109 @@ describe("issues", () => {
     const { issue } = await issues.getIssue(ann, identifier);
     await expect(issues.deleteIssue(ann, issue.id)).rejects.toThrow("Only the person");
     await issues.deleteIssue(root, issue.id);
+  });
+
+  it("scopes your teams strictly to the teams a member belongs to", async () => {
+    const annTeams = await listYourTeams(ann);
+    expect(annTeams.map((t) => t.key)).toEqual(["ENG"]);
+    expect(annTeams[0].members.map((m) => m.username)).toEqual(["ann"]);
+    expect(annTeams[0].members[0]).toMatchObject({ open: 0, done: 1 });
+
+    const bobTeams = await listYourTeams(bob);
+    expect(bobTeams.map((t) => t.key)).toEqual(["OPS"]);
+    expect(bobTeams[0].members.map((m) => m.username)).toEqual(["bob"]);
+
+    const rootTeams = await listYourTeams(root);
+    expect(rootTeams.map((t) => t.key)).toEqual(["ENG", "OPS"]);
+    expect(rootTeams.find((t) => t.key === "ENG")?.members.map((m) => m.username)).toEqual(["ann"]);
+    expect(rootTeams.find((t) => t.key === "OPS")?.members.map((m) => m.username)).toEqual(["bob"]);
+
+    // Deactivated members are excluded from the team lanyard rail.
+    await add("eve", [eng]);
+    const eveId = await idOf("eve");
+    expect((await listYourTeams(ann))[0].members.map((m) => m.username)).toEqual(["ann", "eve"]);
+    await admin.updateUser(root, eveId, { name: "eve", email: "eve@example.com", role: "member", active: false, teamIds: [eng] });
+    expect((await listYourTeams(ann))[0].members.map((m) => m.username)).toEqual(["ann"]);
+  });
+
+  it("ranks team members by completed issues and close speed, strictly scoped per team", async () => {
+    await add("fay", [eng]);
+    await add("sam", [eng]);
+    const fayId = await idOf("fay");
+    const samId = await idOf("sam");
+
+    // fay closes 2 fast issues (2 * 150 = 300 pts)
+    for (const title of ["Fast fix", "Second fix"]) {
+      const created = await issues.createIssue(root, { teamId: eng, title, ...blank, assigneeId: fayId });
+      const row = (await issues.getIssue(root, created.identifier)).issue;
+      await issues.updateIssue(root, row.id, { status: "done" });
+    }
+
+    // sam closes 1 slow issue (10 days old -> 100 + 0 speed bonus = 100 pts), behind ann (1 fast issue -> 150 pts)
+    const slow = await issues.createIssue(root, { teamId: eng, title: "Slow fix", ...blank, assigneeId: samId });
+    const slowIssue = (await issues.getIssue(root, slow.identifier)).issue;
+    await (await getDb())
+      .update(issuesTable)
+      .set({ createdAt: new Date(Date.now() - 10 * 86_400_000) })
+      .where(eq(issuesTable.id, slowIssue.id));
+    await issues.updateIssue(root, slowIssue.id, { status: "done" });
+
+    const annBoards = await getRankBoard(ann);
+    expect(annBoards.map((b) => b.key)).toEqual(["ENG"]);
+    expect(annBoards[0].entries.map((e) => [e.rank, e.username, e.completed, e.speedBonus, e.score])).toEqual([
+      [1, "fay", 2, 100, 300],
+      [2, "ann", 1, 50, 150],
+      [3, "sam", 1, 0, 100],
+    ]);
+
+    const bobBoards = await getRankBoard(bob);
+    expect(bobBoards.map((b) => b.key)).toEqual(["OPS"]);
+    expect(bobBoards[0].entries.map((e) => e.username)).toEqual(["bob"]);
+  });
+
+  it("assigns a default avatar on signup and validates profile image updates", async () => {
+    const [annRow] = await (await getDb()).select({ avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, ann.id));
+    expect(DEFAULT_AVATARS).toContain(annRow.avatarUrl);
+
+    const chosen = DEFAULT_AVATARS[3];
+    await admin.updateProfile(ann, { name: "ann", email: "ann@example.com", avatarUrl: chosen });
+    expect((await (await getDb()).select({ avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, ann.id)))[0].avatarUrl).toBe(chosen);
+
+    const custom = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/";
+    await admin.updateProfile(ann, { name: "ann", email: "ann@example.com", avatarUrl: custom });
+    expect((await (await getDb()).select({ avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, ann.id)))[0].avatarUrl).toBe(custom);
+
+    await expect(admin.updateProfile(ann, { name: "ann", email: "ann@example.com", avatarUrl: "https://evil.example/a.png" })).rejects.toThrow();
+    await expect(admin.updateProfile(ann, { name: "ann", email: "ann@example.com", avatarUrl: "data:image/svg+xml;base64,PHN2Zz4=" })).rejects.toThrow();
+  });
+
+  it("assigns gender-matched random avatars on create and gender change, preserving custom uploads", async () => {
+    await admin.createUser(root, { username: "maya", email: "maya@example.com", name: "Maya", role: "member", gender: "female", teamIds: [eng] }, "temporary-pass");
+    await admin.createUser(root, { username: "liam", email: "liam@example.com", name: "Liam", role: "member", gender: "male", teamIds: [eng] }, "temporary-pass");
+
+    const db = await getDb();
+    const [maya] = await db.select().from(users).where(eq(users.username, "maya"));
+    const [liam] = await db.select().from(users).where(eq(users.username, "liam"));
+    expect(maya.gender).toBe("female");
+    expect(FEMALE_AVATARS).toContain(maya.avatarUrl);
+    expect(liam.gender).toBe("male");
+    expect(MALE_AVATARS).toContain(liam.avatarUrl);
+
+    const { token } = await auth.createSession({ id: maya.id, role: "member" });
+    expect((await auth.findSessionUser(token))?.gender).toBe("female");
+
+    // Changing gender on a preset avatar swaps it to the matching gender pool.
+    await admin.updateUser(root, liam.id, { name: "Liam", email: "liam@example.com", role: "member", gender: "female", active: true, teamIds: [eng] });
+    const [liamUpdated] = await db.select().from(users).where(eq(users.id, liam.id));
+    expect(liamUpdated.gender).toBe("female");
+    expect(FEMALE_AVATARS).toContain(liamUpdated.avatarUrl);
+
+    // Custom uploaded photos are preserved when gender is changed.
+    const custom = "data:image/png;base64,iVBORw0KGgo=";
+    await admin.updateProfile({ id: maya.id, role: "member" }, { name: "Maya", email: "maya@example.com", avatarUrl: custom });
+    await admin.updateUser(root, maya.id, { name: "Maya", email: "maya@example.com", role: "member", gender: "male", active: true, teamIds: [eng] });
+    const [mayaUpdated] = await db.select().from(users).where(eq(users.id, maya.id));
+    expect(mayaUpdated.gender).toBe("male");
+    expect(mayaUpdated.avatarUrl).toBe(custom);
   });
 });

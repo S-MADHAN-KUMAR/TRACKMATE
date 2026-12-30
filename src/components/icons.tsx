@@ -1,5 +1,5 @@
 import { PRIORITY_LABEL, STATUS_LABEL, type Status } from "@/lib/constants";
-import { avatarTint, initialsOf } from "@/lib/theme";
+import { avatarTint, initialsOf, resolveAvatar } from "@/lib/theme";
 
 const STATUS_STYLE: Record<Status, { color: string; fill: number }> = {
   backlog: { color: "var(--fy-hatch)", fill: 0 },
@@ -57,7 +57,7 @@ export function PriorityIcon({ priority }: { priority: number }) {
   );
 }
 
-export function Avatar({ name, size = 24, tint, ring }: { name: string | null; size?: number; tint?: string; ring?: string }) {
+export function Avatar({ name, src, size = 24, tint, ring }: { name: string | null; src?: string | null; size?: number; tint?: string; ring?: string }) {
   if (!name) {
     return (
       <span
@@ -69,6 +69,7 @@ export function Avatar({ name, size = 24, tint, ring }: { name: string | null; s
       />
     );
   }
+  const img = resolveAvatar(name, src);
   return (
     <span
       role="img"
@@ -81,9 +82,20 @@ export function Avatar({ name, size = 24, tint, ring }: { name: string | null; s
         background: tint ?? avatarTint(name),
         boxShadow: ring ? `0 0 0 2px ${ring}` : undefined,
       }}
-      className="inline-grid shrink-0 place-items-center rounded-full font-semibold tracking-[0.02em] text-[rgb(9_9_11/0.82)]"
+      className="relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full font-semibold tracking-[0.02em] text-[rgb(9_9_11/0.82)]"
     >
-      {initialsOf(name)}
+      {img ? (
+        <img
+          src={img}
+          alt=""
+          width={size}
+          height={size}
+          draggable={false}
+          className="h-full w-full object-cover select-none"
+        />
+      ) : (
+        initialsOf(name)
+      )}
     </span>
   );
 }

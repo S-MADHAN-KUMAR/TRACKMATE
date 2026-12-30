@@ -24,7 +24,7 @@ export function IssueDetail({
 }: {
   data: Data;
   meta: TeamMeta;
-  me: { id: string; role: string; name: string };
+  me: { id: string; role: string; name: string; avatarUrl?: string | null };
 }) {
   const act = useAct();
   const [{ issue, team, comments, activity, unread }, apply] = useOptimistic(data, (d, change: Change): Data => {
@@ -48,7 +48,7 @@ export function IssueDetail({
   const remove = (id: string) => startTransition(async () => { apply({ removed: id }); await act(deleteComment(id), "Comment deleted"); });
   const comment = (body: string, failed: () => void) =>
     startTransition(async () => {
-      apply({ comment: { id: crypto.randomUUID(), body, createdAt: new Date(), authorId: me.id, authorName: me.name } });
+      apply({ comment: { id: crypto.randomUUID(), body, createdAt: new Date(), authorId: me.id, authorName: me.name, authorAvatarUrl: me.avatarUrl ?? null } });
       if (!(await act(addComment(issue.id, body)))) failed();
     });
 
@@ -103,7 +103,7 @@ export function IssueDetail({
               {feed.map((f) =>
                 f.kind === "activity" ? (
                   <li key={f.id} className="flex items-center gap-2.5 px-1 text-[13.5px] text-[var(--fy-muted-fg)]">
-                    <Avatar name={f.actorName ?? "Former user"} size={24} />
+                    <Avatar name={f.actorName ?? "Former user"} src={f.actorAvatarUrl} size={24} />
                     <p className="min-w-0 wrap-anywhere">
                       <span className="font-semibold text-[var(--fy-fg)]">{f.actorName ?? "Former user"}</span> {f.text} · <Ago date={f.at} />
                     </p>
@@ -111,7 +111,7 @@ export function IssueDetail({
                 ) : (
                   <li key={f.id} className="rounded-lg bg-[var(--fy-muted)] p-3.5">
                     <div className="mb-2 flex items-center gap-2.5">
-                      <Avatar name={f.authorName ?? "Former user"} size={28} />
+                      <Avatar name={f.authorName ?? "Former user"} src={f.authorAvatarUrl} size={28} />
                       <span className="text-[14px] font-semibold">{f.authorName ?? "Former user"}</span>
                       <span className="text-[12.5px] text-[var(--fy-faint)]"><Ago date={f.at} /></span>
                       {(f.authorId === me.id || me.role === "admin") ? (
@@ -265,7 +265,7 @@ function CommentBox({ onSend, people }: { onSend: (body: string, failed: () => v
               className="btn min-h-8 px-3 text-xs"
               onClick={() => { setBody(body.replace(/@[a-z0-9._-]*$/i, `@${p.username} `)); box.current!.focus(); }}
             >
-              <Avatar name={p.name} size={18} />
+              <Avatar name={p.name} src={p.avatarUrl} size={18} />
               {p.name}
             </button>
           ))}

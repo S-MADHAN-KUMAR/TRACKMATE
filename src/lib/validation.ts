@@ -8,16 +8,36 @@ const day = z.iso.date("Enter a valid date.");
 const name = z.string().trim().min(1, "Enter a name.").max(80, "Keep the name under 80 characters.");
 const email = z.string().trim().toLowerCase().pipe(z.email("Enter a valid email address.").max(200));
 
-export const profileSchema = z.object({ name, email });
+const PRESET_AVATAR_RE = /^\/avatars\/avatar-[1-8]\.jpg$/;
+const DATA_IMAGE_RE = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/;
+export const avatarUrlSchema = z
+  .string()
+  .max(250_000, "That profile image is too large. Choose a smaller image.")
+  .refine(
+    (v) => PRESET_AVATAR_RE.test(v) || DATA_IMAGE_RE.test(v),
+    "Choose one of the built-in avatars or upload a PNG, JPEG, or WebP image.",
+  )
+  .nullable();
+
+export const genderSchema = z.enum(["male", "female"]);
+export const profileSchema = z.object({ name, email, avatarUrl: avatarUrlSchema.optional() });
 export const newUserSchema = z.object({
   username: z.string().trim().toLowerCase()
     .regex(/^[a-z0-9][a-z0-9._-]{1,31}$/, "Usernames are 2 to 32 letters, numbers, dots, dashes or underscores."),
   email,
   name,
   role: z.enum(["admin", "member"]),
+  gender: genderSchema.nullable().optional(),
   teamIds: z.array(uuid).max(200),
 });
-export const editUserSchema = z.object({ name, email, role: z.enum(["admin", "member"]), active: z.boolean(), teamIds: z.array(uuid).max(200) });
+export const editUserSchema = z.object({
+  name,
+  email,
+  role: z.enum(["admin", "member"]),
+  gender: genderSchema.nullable().optional(),
+  active: z.boolean(),
+  teamIds: z.array(uuid).max(200),
+});
 
 export const teamSchema = z.object({
   name,

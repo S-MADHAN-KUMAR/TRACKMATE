@@ -49,7 +49,8 @@ export function AssigneePicker({
   people,
   name,
 }: P<string | null> & { people: TeamMeta["people"]; name?: string | null }) {
-  const shown = people.find((p) => p.id === value)?.name ?? (value ? name ?? null : null);
+  const found = people.find((p) => p.id === value);
+  const shown = found?.name ?? (value ? name ?? null : null);
   return (
     <Picker
       label="Assign to"
@@ -58,10 +59,10 @@ export function AssigneePicker({
       onChange={(v) => onChange(v || null)}
       options={() => [
         { value: "", label: "Unassigned", icon: <Avatar name={null} size={22} /> },
-        ...people.map((p) => ({ value: p.id, label: p.name, icon: <Avatar name={p.name} size={22} /> })),
+        ...people.map((p) => ({ value: p.id, label: p.name, icon: <Avatar name={p.name} src={p.avatarUrl} size={22} /> })),
       ]}
     >
-      <Avatar name={shown} size={full ? 22 : 24} ring="var(--fy-card)" />
+      <Avatar name={shown} src={found?.avatarUrl} size={full ? 22 : 24} ring="var(--fy-card)" />
       <Text show={full}>{shown ?? "Unassigned"}</Text>
     </Picker>
   );

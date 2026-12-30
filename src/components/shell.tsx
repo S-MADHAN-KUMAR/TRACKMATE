@@ -16,6 +16,8 @@ import {
   ShieldCheck,
   SquareCheckBig,
   Sun,
+  Trophy,
+  Users,
   X,
 } from "lucide-react";
 import { createIssue, markRead, signOut } from "@/app/actions";
@@ -37,6 +39,7 @@ type NoticeLite = {
   readAt: Date | null;
   createdAt: Date;
   actorName: string | null;
+  actorAvatarUrl?: string | null;
   title: string;
   number: number;
   teamKey: string;
@@ -51,6 +54,8 @@ const PRIMARY_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/my-issues", label: "My issues", icon: SquareCheckBig },
   { href: "/inbox", label: "Inbox", icon: Inbox },
+  { href: "/teams", label: "Your teams", icon: Users },
+  { href: "/rank-board", label: "Rank board", icon: Trophy },
   { href: "/projects", label: "Projects", icon: FolderKanban },
 ] as const;
 
@@ -61,7 +66,7 @@ export function Shell({
   notices,
   children,
 }: {
-  user: { name: string; username: string; email: string; role: string };
+  user: { name: string; username: string; email: string; role: string; avatarUrl?: string | null };
   teams: TeamLite[];
   unread: Promise<number>;
   notices: Promise<NoticeLite[]>;
@@ -118,6 +123,8 @@ export function Shell({
     path === "/" ? "/"
     : path.startsWith("/my-issues") ? "/my-issues"
     : path.startsWith("/inbox") ? "/inbox"
+    : path.startsWith("/teams") ? "/teams"
+    : path.startsWith("/rank-board") ? "/rank-board"
     : path.startsWith("/projects") ? "/projects"
     : path.startsWith("/settings") ? "/settings"
     : pathTeam ? `/team/${pathTeam.key}`
@@ -237,7 +244,7 @@ function Sidebar({
   unread,
 }: {
   activeKey: string;
-  user: { name: string; username: string; role: string };
+  user: { name: string; username: string; role: string; avatarUrl?: string | null };
   teams: TeamLite[];
   unread: Promise<number>;
 }) {
@@ -439,7 +446,7 @@ function Sidebar({
         aria-label={`Account settings for ${user.name}`}
         className="fy-focus-in mt-4 flex h-11 items-center gap-3 overflow-hidden rounded-lg px-1.5 transition-colors hover:bg-[var(--fy-card)]"
       >
-        <PastelAvatar name={user.name} size={32} />
+        <PastelAvatar name={user.name} src={user.avatarUrl} size={32} />
         <motion.span
           initial={false}
           animate={labelStyle}
@@ -555,7 +562,7 @@ function NotificationTray({
                 onClick={onClose}
                 className={`fy-focus flex w-full items-start gap-2.5 rounded-lg p-2 text-left text-[12.5px] leading-[1.35] text-[var(--fy-muted-fg)] transition-colors hover:bg-[var(--fy-muted)] ${!n.readAt ? "bg-[var(--fy-soft)]" : ""}`}
               >
-                <PastelAvatar name={n.actorName ?? "Former user"} size={30} />
+                <PastelAvatar name={n.actorName ?? "Former user"} src={n.actorAvatarUrl} size={30} />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">
                     <b className="font-semibold text-[var(--fy-fg)]">{n.actorName ?? "Former user"}</b> {n.text}{" "}
@@ -595,7 +602,12 @@ function MobileTabBar({
   unread: Promise<number>;
 }) {
   const [open, setOpen] = useState(false);
-  const moreOn = activeKey === "/inbox" || activeKey === "/settings" || activeKey.startsWith("/team/");
+  const moreOn =
+    activeKey === "/inbox" ||
+    activeKey === "/rank-board" ||
+    activeKey === "/settings" ||
+    (user.role === "admin" && activeKey === "/teams") ||
+    activeKey.startsWith("/team/");
 
   const cell = (on: boolean) =>
     `fy-focus-in relative flex h-12 w-full flex-col items-center justify-center gap-0.5 rounded-lg text-[10.5px] font-semibold leading-none transition-colors ${
@@ -650,6 +662,20 @@ function MobileTabBar({
                   <Suspense><UnreadBadge count={unread} /></Suspense>
                 </FastLink>
               </li>
+              <li>
+                <FastLink href="/rank-board" onClick={() => setOpen(false)} className="flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] hover:bg-[var(--fy-muted)]">
+                  <Trophy className="h-4 w-4" strokeWidth={1.85} />
+                  <span>Rank board</span>
+                </FastLink>
+              </li>
+              {user.role === "admin" ? (
+                <li>
+                  <FastLink href="/teams" onClick={() => setOpen(false)} className="flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] hover:bg-[var(--fy-muted)]">
+                    <Users className="h-4 w-4" strokeWidth={1.85} />
+                    <span>Your teams</span>
+                  </FastLink>
+                </li>
+              ) : null}
               {teams.map((t) => (
                 <li key={t.id}>
                   <FastLink href={`/team/${t.key}`} onClick={() => setOpen(false)} className="flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] hover:bg-[var(--fy-muted)]">
@@ -686,11 +712,13 @@ function MobileTabBar({
       </AnimatePresence>
 
       <nav aria-label="Primary" className="fixed inset-x-0 bottom-2 z-40 flex justify-center px-3 pb-[env(safe-area-inset-bottom)]">
-        <ul className={`grid w-full max-w-[340px] ${user.role === "admin" ? "grid-cols-4" : "grid-cols-3"} gap-1 rounded-xl bg-[var(--fy-card)] p-1 shadow-[0_0_0_1px_var(--fy-border),0_14px_32px_-12px_rgb(0_0_0/0.45)]`}>
+        <ul className="grid w-full max-w-[340px] grid-cols-4 gap-1 rounded-xl bg-[var(--fy-card)] p-1 shadow-[0_0_0_1px_var(--fy-border),0_14px_32px_-12px_rgb(0_0_0/0.45)]">
           {([
             { href: "/", label: "Home", icon: LayoutDashboard },
             { href: "/my-issues", label: "Issues", icon: SquareCheckBig },
-            ...(user.role === "admin" ? [{ href: "/projects", label: "Projects", icon: FolderKanban }] : []),
+            user.role === "admin"
+              ? { href: "/projects", label: "Projects", icon: FolderKanban }
+              : { href: "/teams", label: "Teams", icon: Users },
           ] as const).map((item) => {
             const on = activeKey === item.href;
             const Icon = item.icon;

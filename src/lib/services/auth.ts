@@ -11,7 +11,7 @@ const SESSION_MS = { admin: 12 * HOUR, member: 14 * 24 * HOUR };
 const RESET_MS = 24 * HOUR;
 
 export type SessionUser = {
-  id: string; username: string; email: string; name: string; role: "admin" | "member"; mustChangePassword: boolean;
+  id: string; username: string; email: string; name: string; avatarUrl: string | null; gender: "male" | "female" | null; role: "admin" | "member"; mustChangePassword: boolean;
   teams: Team[];
 };
 
@@ -71,7 +71,7 @@ export async function deleteExpired() {
 export async function findSessionUser(token: string): Promise<SessionUser | null> {
   const db = await getDb();
   const [row] = await db.select({
-    id: users.id, username: users.username, email: users.email, name: users.name, role: users.role,
+    id: users.id, username: users.username, email: users.email, name: users.name, avatarUrl: users.avatarUrl, gender: users.gender, role: users.role,
     mustChangePassword: users.mustChangePassword,
     teams: sql<Team[]>`(
       select coalesce(json_agg(json_build_object('id', t.id, 'key', t.key, 'name', t.name, 'color', t.color) order by t.name), '[]'::json)

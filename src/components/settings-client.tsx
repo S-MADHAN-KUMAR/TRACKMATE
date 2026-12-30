@@ -2,11 +2,10 @@
 import { useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, LockKeyhole, Moon, Palette, Sun, UserRound, type LucideIcon } from "lucide-react";
-import { ACCENTS, type Theme } from "@/lib/theme";
+import { ACCENTS, type Gender, type Theme } from "@/lib/theme";
 import { ProfileForm } from "./admin";
 import { ChangePasswordForm } from "./auth-forms";
 import { Card, E_IN, E_OUT, viewV, ViewHead } from "./fernly";
-import { Avatar } from "./icons";
 import { useTheme } from "./theme-provider";
 import { useToast } from "./toast";
 
@@ -21,7 +20,7 @@ const SET_TABS: { id: SetTab; label: string; icon: LucideIcon }[] = [
 export function SettingsClient({
   user,
 }: {
-  user: { name: string; username: string; email: string };
+  user: { name: string; username: string; email: string; avatarUrl?: string | null; gender?: Gender | null };
 }) {
   const [tab, setTab] = useState<SetTab>("profile");
   const { theme, setTheme, accent, setAccent } = useTheme();
@@ -93,14 +92,11 @@ export function SettingsClient({
             >
               {tab === "profile" ? (
                 <div>
-                  <div className="mb-5 flex items-center gap-3.5">
-                    <Avatar name={user.name} size={56} />
-                    <div className="min-w-0">
-                      <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Profile</h2>
-                      <p className="mt-0.5 text-[14px] text-[var(--fy-muted-fg)]">This is how teammates see you across the workspace.</p>
-                    </div>
+                  <div className="mb-5">
+                    <h2 className="text-[18px] font-semibold tracking-[-0.02em]">Profile</h2>
+                    <p className="mt-0.5 text-[14px] text-[var(--fy-muted-fg)]">This is how teammates see you across the workspace.</p>
                   </div>
-                  <ProfileForm name={user.name} email={user.email} />
+                  <ProfileForm name={user.name} email={user.email} avatarUrl={user.avatarUrl} gender={user.gender} />
                 </div>
               ) : tab === "security" ? (
                 <div>

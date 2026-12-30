@@ -313,7 +313,7 @@ export function DashboardClient({
             <ul className="mt-3.5 grid gap-3">
               {teamMembers.map((m, i) => (
                 <motion.li key={m.id} custom={i + 2} variants={rowV} className="flex items-center gap-3">
-                  <PastelAvatar name={m.name} size={38} />
+                  <PastelAvatar name={m.name} src={m.avatarUrl} size={38} />
                   <span className="grid min-w-0 flex-1">
                     <span className="truncate text-[14.5px] font-medium">{m.name}</span>
                     <span className="truncate text-[13px] text-[var(--fy-faint)]">

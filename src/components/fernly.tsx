@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { animate, motion, useMotionValue, useReducedMotion, useSpring, type Variants } from "motion/react";
 import type { LucideIcon } from "lucide-react";
-import { avatarTint, initialsOf } from "@/lib/theme";
+import { avatarTint, initialsOf, resolveAvatar } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 export const E_OUT: [number, number, number, number] = [0.22, 1, 0.36, 1];
@@ -40,17 +40,21 @@ export function FernlyMark({ className = "h-10 w-10" }: { className?: string }) 
 
 export function PastelAvatar({
   name,
+  src,
   size = 40,
   tint,
   ring,
   className,
 }: {
   name: string | null;
+  src?: string | null;
   size?: number;
   tint?: string;
   ring?: string;
   className?: string;
 }) {
+  const img = resolveAvatar(name, src);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (!name) {
     return (
       <span
@@ -63,6 +67,7 @@ export function PastelAvatar({
     );
   }
   const bg = tint ?? avatarTint(name);
+  const showImg = Boolean(img) && failedSrc !== img;
   return (
     <span
       role="img"
@@ -76,11 +81,23 @@ export function PastelAvatar({
         boxShadow: ring ? `0 0 0 2px ${ring}` : undefined,
       }}
       className={cn(
-        "inline-grid flex-none place-items-center rounded-full font-semibold tracking-[0.02em] text-[rgb(9_9_11/0.82)]",
+        "relative inline-grid flex-none place-items-center overflow-hidden rounded-full font-semibold tracking-[0.02em] text-[rgb(9_9_11/0.82)]",
         className,
       )}
     >
-      {initialsOf(name)}
+      {showImg ? (
+        <img
+          src={img!}
+          alt=""
+          width={size}
+          height={size}
+          draggable={false}
+          onError={() => setFailedSrc(img)}
+          className="h-full w-full object-cover select-none"
+        />
+      ) : (
+        initialsOf(name)
+      )}
     </span>
   );
 }

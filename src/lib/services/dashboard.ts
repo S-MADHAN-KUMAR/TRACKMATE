@@ -20,6 +20,7 @@ export interface DashboardBar {
 export interface DashboardMember {
   id: string;
   name: string;
+  avatarUrl: string | null;
   task: string;
   issueRef: string | null;
   state: "done" | "prog" | "pend";
@@ -102,6 +103,7 @@ export async function getDashboardData(user: Actor) {
     db.select({
       userId: assignee.id,
       userName: assignee.name,
+      avatarUrl: assignee.avatarUrl,
       title: issues.title,
       status: issues.status,
       teamKey: teams.key,
@@ -127,6 +129,7 @@ export async function getDashboardData(user: Actor) {
     collab.push({
       id: row.userId,
       name: row.userName,
+      avatarUrl: row.avatarUrl,
       task: row.title,
       issueRef: `${row.teamKey}-${row.number}`,
       state,
@@ -135,7 +138,7 @@ export async function getDashboardData(user: Actor) {
   }
 
   if (collab.length < 4) {
-    const teammates = await db.selectDistinct({ id: users.id, name: users.name })
+    const teammates = await db.selectDistinct({ id: users.id, name: users.name, avatarUrl: users.avatarUrl })
       .from(teamMembers)
       .innerJoin(users, eq(users.id, teamMembers.userId))
       .where(and(inArray(teamMembers.teamId, teamIds), eq(users.active, true)))
@@ -144,7 +147,7 @@ export async function getDashboardData(user: Actor) {
     for (const m of teammates) {
       if (seen.has(m.id)) continue;
       seen.add(m.id);
-      collab.push({ id: m.id, name: m.name, task: "No active issue assigned", issueRef: null, state: "pend" });
+      collab.push({ id: m.id, name: m.name, avatarUrl: m.avatarUrl, task: "No active issue assigned", issueRef: null, state: "pend" });
       if (collab.length >= 4) break;
     }
   }

@@ -32,7 +32,7 @@ export function AdminShell({
   user,
   children,
 }: {
-  user: { name: string; email: string };
+  user: { name: string; email: string; avatarUrl?: string | null };
   children: React.ReactNode;
 }) {
   const path = usePathname();
@@ -169,7 +169,7 @@ export function AdminShell({
             aria-label={`Account settings for ${user.name}`}
             className="fy-focus-in mt-4 flex h-11 items-center gap-3 overflow-hidden rounded-lg px-1.5 transition-colors hover:bg-[var(--fy-card)]"
           >
-            <PastelAvatar name={user.name} size={32} />
+            <PastelAvatar name={user.name} src={user.avatarUrl} size={32} />
             <motion.span
               initial={false}
               animate={labelStyle}
