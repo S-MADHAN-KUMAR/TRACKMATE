@@ -462,7 +462,6 @@ export function RankBoard({
                 : top.length === 2
                   ? "max-w-[390px] grid-cols-2"
                   : "max-w-[560px] grid-cols-3";
-            const leader = top[0];
 
             return (
               <motion.section key={team.id} variants={cardV} className="panel overflow-hidden">
@@ -505,26 +504,6 @@ export function RankBoard({
                         No issues completed in this period yet. Rankings activate as soon as a ticket is marked Done.
                       </p>
                     )}
-
-                    {leader ? (
-                      <div className="flex flex-wrap items-start gap-2.5 border-b border-[var(--fy-border)] bg-amber-500/5 px-5 py-3 text-[13px]">
-                        <Crown className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400" strokeWidth={2.2} />
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <p className="font-medium text-[var(--fy-fg)]">
-                            Why {leader.name} leads: <span className="font-normal text-[var(--fy-muted-fg)]">{leader.summary}</span>
-                          </p>
-                          {leader.reasons.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {leader.reasons.slice(0, 3).map((reason) => (
-                                <span key={reason} className="rounded-md bg-[var(--fy-card)] px-2 py-0.5 text-[11.5px] text-[var(--fy-muted-fg)] ring-1 ring-[var(--fy-border)]">
-                                  {reason}
-                                </span>
-                              ))}
-                            </div>
-                          ) : null}
-                        </div>
-                      </div>
-                    ) : null}
 
                     {/* Full ranked breakdown */}
                     <div className="overflow-x-auto">
