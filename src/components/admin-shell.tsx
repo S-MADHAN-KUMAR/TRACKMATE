@@ -4,6 +4,7 @@ import { useState } from "react";
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import {
   ArrowLeft,
+  BarChart3,
   History,
   LayoutDashboard,
   LogOut,
@@ -24,6 +25,7 @@ const ADMIN_ITEMS = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/users", label: "People", icon: Users },
   { href: "/admin/teams", label: "Teams", icon: UsersRound },
+  { href: "/admin/team-performance", label: "Performance", icon: BarChart3 },
   { href: "/admin/labels", label: "Labels", icon: Tag },
   { href: "/admin/audit", label: "Audit log", icon: History },
 ] as const;

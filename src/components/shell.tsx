@@ -4,6 +4,7 @@ import { createContext, Suspense, use, useContext, useEffect, useRef, useState }
 import { AnimatePresence, motion, MotionConfig, useReducedMotion } from "motion/react";
 import {
   Bell,
+  CalendarDays,
   Ellipsis,
   FolderKanban,
   Inbox,
@@ -54,6 +55,7 @@ const PRIMARY_ITEMS = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/my-issues", label: "My issues", icon: SquareCheckBig },
   { href: "/inbox", label: "Inbox", icon: Inbox },
+  { href: "/daily-updates", label: "Daily updates", icon: CalendarDays },
   { href: "/teams", label: "Your teams", icon: Users },
   { href: "/rank-board", label: "Rank board", icon: Trophy },
   { href: "/projects", label: "Projects", icon: FolderKanban },
@@ -123,6 +125,7 @@ export function Shell({
     path === "/" ? "/"
     : path.startsWith("/my-issues") ? "/my-issues"
     : path.startsWith("/inbox") ? "/inbox"
+    : path.startsWith("/daily-updates") ? "/daily-updates"
     : path.startsWith("/teams") ? "/teams"
     : path.startsWith("/rank-board") ? "/rank-board"
     : path.startsWith("/projects") ? "/projects"
@@ -298,6 +301,7 @@ function Sidebar({
           <ul className="space-y-1">
             {PRIMARY_ITEMS.map((item) => {
               if (item.href === "/projects" && user.role !== "admin") return null;
+              if (item.href === "/daily-updates" && user.role === "admin") return null;
               const Icon = item.icon;
               const on = activeKey === item.href;
               return (
@@ -604,6 +608,7 @@ function MobileTabBar({
   const [open, setOpen] = useState(false);
   const moreOn =
     activeKey === "/inbox" ||
+    activeKey === "/daily-updates" ||
     activeKey === "/rank-board" ||
     activeKey === "/settings" ||
     (user.role === "admin" && activeKey === "/teams") ||
@@ -662,6 +667,14 @@ function MobileTabBar({
                   <Suspense><UnreadBadge count={unread} /></Suspense>
                 </FastLink>
               </li>
+              {user.role !== "admin" ? (
+                <li>
+                  <FastLink href="/daily-updates" onClick={() => setOpen(false)} className="flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] hover:bg-[var(--fy-muted)]">
+                    <CalendarDays className="h-4 w-4" strokeWidth={1.85} />
+                    <span>Daily updates</span>
+                  </FastLink>
+                </li>
+              ) : null}
               <li>
                 <FastLink href="/rank-board" onClick={() => setOpen(false)} className="flex h-10 items-center gap-2.5 rounded-lg px-2.5 text-[13.5px] hover:bg-[var(--fy-muted)]">
                   <Trophy className="h-4 w-4" strokeWidth={1.85} />

@@ -4,10 +4,11 @@ import { updateTag } from "next/cache";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import { z } from "zod";
-import { ISSUES_TAG, META_TAG } from "@/lib/cached";
+import { DAILY_TAG, ISSUES_TAG, META_TAG } from "@/lib/cached";
 import { AppError, type Result } from "@/lib/errors";
 import * as admin from "@/lib/services/admin";
 import * as auth from "@/lib/services/auth";
+import * as dailyUpdates from "@/lib/services/daily-updates";
 import * as issues from "@/lib/services/issues";
 import * as projects from "@/lib/services/projects";
 import { clientIp, endSession, getSessionToken, requireAdmin, requireSession, requireUser, startSession } from "@/lib/session";
@@ -18,7 +19,7 @@ import { clientIp, endSession, getSessionToken, requireAdmin, requireSession, re
  * On success, any tag makes the browser drop its cached pages and redraw the current one;
  * META_TAG also clears the server's cached people, projects and labels, plus ISSUES_TAG because views embed them.
  */
-async function run<T>(fn: () => Promise<T>, tag: typeof ISSUES_TAG | typeof META_TAG | null = ISSUES_TAG): Promise<Result<T>> {
+async function run<T>(fn: () => Promise<T>, tag: typeof ISSUES_TAG | typeof META_TAG | typeof DAILY_TAG | null = ISSUES_TAG): Promise<Result<T>> {
   try {
     const data = await fn();
     if (tag === META_TAG) {
@@ -132,4 +133,21 @@ export async function saveLabel(id: string | null, input: Parameters<typeof admi
 }
 export async function deleteLabel(id: string) {
   return run(async () => admin.deleteLabel(await requireAdmin(), id), META_TAG);
+}
+
+// --- Daily work updates ---
+
+export async function saveDailyUpdate(input: Parameters<typeof dailyUpdates.saveDailyUpdate>[1]) {
+  return run(async () => {
+    const user = await requireUser();
+    if (user.role === "admin") throw new AppError("Daily updates are for team members only.");
+    return dailyUpdates.saveDailyUpdate(user, input);
+  }, DAILY_TAG);
+}
+export async function deleteDailyUpdate(workDate: string) {
+  return run(async () => {
+    const user = await requireUser();
+    if (user.role === "admin") throw new AppError("Daily updates are for team members only.");
+    return dailyUpdates.deleteDailyUpdate(user, workDate);
+  }, DAILY_TAG);
 }

@@ -1,5 +1,5 @@
 import { FastLink } from "@/components/fast-link";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, FileSpreadsheet, FileText } from "lucide-react";
 import { ResetRequests } from "@/components/admin";
 import { Dot } from "@/components/icons";
 import { overview } from "@/lib/services/admin";
@@ -53,6 +53,40 @@ export default async function AdminHome() {
           </div>
         ))}
       </dl>
+
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-[16px] font-semibold tracking-[-0.015em]">Top performers &amp; performance reports</h2>
+          <div className="flex items-center gap-3">
+            <FastLink href="/admin/team-performance" className="fy-focus inline-flex items-center gap-1 text-[13.5px] font-medium text-[var(--fy-text)] hover:underline hover:underline-offset-4">
+              Team performance
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </FastLink>
+            <FastLink href="/rank-board" className="fy-focus inline-flex items-center gap-1 text-[13.5px] font-medium text-[var(--fy-text)] hover:underline hover:underline-offset-4">
+              Open rank board
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </FastLink>
+          </div>
+        </div>
+        <div className="panel flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+          <div className="min-w-0">
+            <p className="text-[14.5px] font-semibold">Export performance rankings</p>
+            <p className="text-[13px] text-[var(--fy-muted-fg)]">
+              Download all teams’ top performers, 4-pillar score breakdowns, and written reasons explaining each rank.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <a href="/api/admin/rank-board/export?format=xlsx&period=all" download className="btn fy-ghost h-9 px-3 text-[13.5px]">
+              <FileSpreadsheet className="h-4 w-4" />
+              Export Excel
+            </a>
+            <a href="/api/admin/rank-board/export?format=pdf&period=all" download className="btn btn-primary h-9 px-3.5 text-[13.5px]">
+              <FileText className="h-4 w-4" />
+              Export PDF
+            </a>
+          </div>
+        </div>
+      </section>
 
       <section>
         <h2 className="mb-3 text-[16px] font-semibold tracking-[-0.015em]">Teams</h2>

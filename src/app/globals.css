@@ -404,8 +404,9 @@
     @apply px-4 py-3 align-middle text-[14px];
   }
 
-  /* Scoped theme tokens for LanyardTeam (follows manual :root.fy-dark toggle) */
-  [data-slot="lanyard-team"] {
+  /* Scoped theme tokens for LanyardTeam & TearOffCalendar (follows manual :root.fy-dark toggle) */
+  [data-slot="lanyard-team"],
+  [data-slot="tear-off-calendar"] {
     --color-background: var(--fy-bg);
     --color-foreground: var(--fy-fg);
     --color-card: var(--fy-card);

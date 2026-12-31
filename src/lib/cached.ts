@@ -13,11 +13,15 @@ import {
   type Filters,
 } from "./services/issues";
 import { listProjects } from "./services/projects";
+import { getTeamPerformance, listMyDailyUpdates } from "./services/daily-updates";
+import type { RankPeriod } from "./ranking";
 
 /** Cleared whenever people, teams, projects or labels change. */
 export const META_TAG = "meta";
 /** Cleared whenever issues, comments, activity or notifications change (and whenever META_TAG changes). */
 export const ISSUES_TAG = "issues";
+/** Cleared whenever a daily work update or leave entry changes. */
+export const DAILY_TAG = "daily-updates";
 
 const keyOfTeams = (teams: Team[]) => teams.map((t) => t.id).sort().join(",");
 const normalizeTeams = (teams: Team[]) => [...teams].sort((a, b) => a.id.localeCompare(b.id));
@@ -76,8 +80,8 @@ const loadYourTeamsCached = unstable_cache(
 );
 
 const loadRankBoardCached = unstable_cache(
-  async (role: Actor["role"], teams: Team[]) =>
-    getRankBoard({ id: "", role, teams }),
+  async (role: Actor["role"], teams: Team[], period: RankPeriod) =>
+    getRankBoard({ id: "", role, teams }, period),
   ["rank-board"],
   { tags: [ISSUES_TAG, META_TAG], revalidate: 120 },
 );
@@ -126,6 +130,19 @@ const loadAdminAuditCached = unstable_cache(
   { tags: [ISSUES_TAG, META_TAG], revalidate: 30 },
 );
 
+const loadMyDailyCached = unstable_cache(
+  async (userId: string) => listMyDailyUpdates({ id: userId, role: "member" }),
+  ["my-daily-updates"],
+  { tags: [DAILY_TAG], revalidate: 60 },
+);
+
+const loadTeamPerfCached = unstable_cache(
+  async (role: Actor["role"], teams: Team[], month: string) =>
+    getTeamPerformance({ id: "", role, teams }, month),
+  ["team-performance"],
+  { tags: [DAILY_TAG, ISSUES_TAG, META_TAG], revalidate: 60 },
+);
+
 /** A team's people, projects and labels, for display. Access is checked every time and never cached. */
 export async function teamMetaCached(user: Actor, teamId: string) {
   await assertTeam(user, { id: teamId });
@@ -162,10 +179,10 @@ export async function yourTeamsCached(user: Actor) {
   return loadYourTeamsCached(user.role, teams);
 }
 
-export async function rankBoardCached(user: Actor) {
+export async function rankBoardCached(user: Actor, period: RankPeriod = "all") {
   const teams = normalizeTeams(await teamsFor(user));
   if (!teams.length) return [];
-  return loadRankBoardCached(user.role, teams);
+  return loadRankBoardCached(user.role, teams, period);
 }
 
 export async function inboxCached(user: Actor) {
@@ -210,4 +227,14 @@ export async function adminAuditCached(user: Actor) {
   if (user.role !== "admin") return listAudit(user);
   const rows = await loadAdminAuditCached();
   return rows.map((r) => ({ ...r, createdAt: new Date(r.createdAt) }));
+}
+
+export async function myDailyUpdatesCached(user: Actor) {
+  return loadMyDailyCached(user.id);
+}
+
+export async function teamPerformanceCached(user: Actor, month: string) {
+  const teams = normalizeTeams(await teamsFor(user));
+  if (!teams.length) return getTeamPerformance({ id: user.id, role: user.role, teams: [] }, month);
+  return loadTeamPerfCached(user.role, teams, month);
 }

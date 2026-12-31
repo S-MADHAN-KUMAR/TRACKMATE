@@ -6,6 +6,7 @@ import {
 export const roleEnum = pgEnum("role", ["admin", "member"]);
 export const statusEnum = pgEnum("issue_status", ["backlog", "todo", "in_progress", "in_review", "done", "canceled"]);
 export const projectStatusEnum = pgEnum("project_status", ["planned", "active", "paused", "completed"]);
+export const dailyUpdateStatusEnum = pgEnum("daily_update_status", ["work", "leave"]);
 
 const id = () => uuid("id").primaryKey().defaultRandom();
 const ts = (name: string) => timestamp(name, { withTimezone: true });
@@ -146,3 +147,20 @@ export const auditLog = pgTable("audit_log", {
   detail: jsonb("detail").$type<Record<string, unknown>>().notNull().default({}),
   createdAt: createdAt(),
 }, (t) => [index("audit_created_idx").on(t.createdAt)]);
+
+// One daily work log or leave entry per user per calendar date.
+// Saturdays and Sundays default to leave in the UI/reports unless explicitly saved as work.
+export const dailyUpdates = pgTable("daily_updates", {
+  id: id(),
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  workDate: date("work_date").notNull(),
+  status: dailyUpdateStatusEnum("status").notNull().default("work"),
+  content: text("content").notNull().default(""),
+  blockers: text("blockers").notNull().default(""),
+  noteColor: text("note_color").notNull().default("yellow"),
+  createdAt: createdAt(),
+  updatedAt: ts("updated_at").notNull().defaultNow(),
+}, (t) => [
+  uniqueIndex("daily_updates_user_date_idx").on(t.userId, t.workDate),
+  index("daily_updates_date_idx").on(t.workDate),
+]);

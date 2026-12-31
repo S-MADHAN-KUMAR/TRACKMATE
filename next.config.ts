@@ -6,7 +6,7 @@ const config: NextConfig = {
     // How long (in seconds) the browser may reuse a page it already loaded. Any change made in the app clears these.
     staleTimes: { dynamic: 120, static: 300 },
   },
-  serverExternalPackages: ["@electric-sql/pglite"],
+  serverExternalPackages: ["@electric-sql/pglite", "exceljs", "pdfkit"],
   async headers() {
     return [
       {

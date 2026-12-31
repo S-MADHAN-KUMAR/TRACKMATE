@@ -182,20 +182,20 @@ describe("issues", () => {
     await admin.saveTeam(root, eng, { name: "ENG", key: "ENG", color: "#2f7d5b", memberIds: [ann.id] });
   });
 
-  it("ranks team members by completed issues and close speed, strictly scoped per team", async () => {
+  it("ranks team members with 4-pillar composite score, strictly scoped per team", async () => {
     await add("fay", [eng]);
     await add("sam", [eng]);
     const fayId = await idOf("fay");
     const samId = await idOf("sam");
 
-    // fay closes 2 fast issues (2 * 150 = 300 pts)
+    // fay closes 2 fast issues (higher weighted impact & Bayesian speed/quality)
     for (const title of ["Fast fix", "Second fix"]) {
       const created = await issues.createIssue(root, { teamId: eng, title, ...blank, assigneeId: fayId });
       const row = (await issues.getIssue(root, created.identifier)).issue;
       await issues.updateIssue(root, row.id, { status: "done" });
     }
 
-    // sam closes 1 slow issue (10 days old -> 100 + 0 speed bonus = 100 pts), behind ann (1 fast issue -> 150 pts)
+    // sam closes 1 slow issue (10 days old -> lower cycle efficiency), behind ann (1 fast issue)
     const slow = await issues.createIssue(root, { teamId: eng, title: "Slow fix", ...blank, assigneeId: samId });
     const slowIssue = (await issues.getIssue(root, slow.identifier)).issue;
     await (await getDb())
@@ -206,15 +206,53 @@ describe("issues", () => {
 
     const annBoards = await getRankBoard(ann);
     expect(annBoards.map((b) => b.key)).toEqual(["ENG"]);
-    expect(annBoards[0].entries.map((e) => [e.rank, e.username, e.completed, e.speedBonus, e.score])).toEqual([
-      [1, "fay", 2, 100, 300],
-      [2, "ann", 1, 50, 150],
-      [3, "sam", 1, 0, 100],
+    expect(annBoards[0].entries.map((e) => [e.rank, e.username, e.completed])).toEqual([
+      [1, "fay", 2],
+      [2, "ann", 1],
+      [3, "sam", 1],
     ]);
+    const [fay, annEntry, sam] = annBoards[0].entries;
+    expect(fay.score).toBe(fay.impactScore + fay.speedScore + fay.onTimeScore + fay.qualityScore);
+    expect(fay.score).toBeGreaterThan(annEntry.score);
+    expect(annEntry.score).toBeGreaterThan(sam.score);
+    expect(annEntry.speedScore).toBeGreaterThan(sam.speedScore);
+    expect(fay.reasons.length).toBeGreaterThan(0);
+    expect(fay.summary).toContain("Leads ENG");
+
+    // Period filtering and reopen penalty integration
+    await add("pri", [eng]);
+    await add("low", [eng]);
+    const priId = await idOf("pri");
+    const lowId = await idOf("low");
+    // 1 Urgent clean issue (impact 2.0) vs 2 Low issues (impact 1.4)
+    const urgent = await issues.createIssue(root, { teamId: eng, title: "Outage fix", ...blank, priority: 1, assigneeId: priId });
+    await issues.updateIssue(root, (await issues.getIssue(root, urgent.identifier)).issue.id, { status: "done" });
+    for (const title of ["Tiny chore 1", "Tiny chore 2"]) {
+      const lowItem = await issues.createIssue(root, { teamId: eng, title, ...blank, priority: 4, assigneeId: lowId });
+      await issues.updateIssue(root, (await issues.getIssue(root, lowItem.identifier)).issue.id, { status: "done" });
+    }
+    const afterPrio = (await getRankBoard(ann))[0].entries;
+    const priRow = afterPrio.find((e) => e.username === "pri")!;
+    const lowRow = afterPrio.find((e) => e.username === "low")!;
+    expect(priRow.weightedImpact).toBeGreaterThan(lowRow.weightedImpact);
+    expect(priRow.impactScore).toBeGreaterThan(lowRow.impactScore);
+
+    // Reopening a Done issue drops impact & first-time-right quality
+    const reopenTarget = await issues.createIssue(root, { teamId: eng, title: "Flaky fix", ...blank, priority: 2, assigneeId: priId });
+    const reopenId = (await issues.getIssue(root, reopenTarget.identifier)).issue.id;
+    await issues.updateIssue(root, reopenId, { status: "done" });
+    await issues.updateIssue(root, reopenId, { status: "in_progress" });
+    await issues.updateIssue(root, reopenId, { status: "done" });
+    const afterReopen = (await getRankBoard(ann))[0].entries.find((e) => e.username === "pri")!;
+    expect(afterReopen.reopened).toBe(1);
+    expect(afterReopen.firstTimeRightPct).toBe(50);
+    expect(afterReopen.cautions.some((c) => c.includes("reopened"))).toBe(true);
 
     const bobBoards = await getRankBoard(bob);
     expect(bobBoards.map((b) => b.key)).toEqual(["OPS"]);
     expect(bobBoards[0].entries.map((e) => e.username)).toEqual(["bob"]);
+    expect(bobBoards[0].entries[0].score).toBe(0);
+    expect(bobBoards[0].entries[0].tier).toBe("No completions");
   });
 
   it("assigns a default avatar on signup and validates profile image updates", async () => {

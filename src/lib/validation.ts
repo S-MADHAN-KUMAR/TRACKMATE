@@ -63,3 +63,18 @@ const issueFields = {
 export const newIssueSchema = z.object({ teamId: uuid, ...issueFields });
 export const issuePatchSchema = z.object({ ...issueFields, sortOrder: z.number() }).partial();
 export const commentSchema = z.string().trim().min(1, "Write a comment first.").max(20000, "That comment is too long.");
+
+export const noteColorSchema = z.enum(["yellow", "pink", "mint", "sky"]);
+export const monthKeySchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Pick a valid month.");
+export const dailyUpdateSchema = z
+  .object({
+    workDate: day,
+    status: z.enum(["work", "leave"]),
+    content: z.string().trim().max(10000, "Keep the daily update under 10,000 characters.").default(""),
+    blockers: z.string().trim().max(2000, "Keep blockers under 2,000 characters.").default(""),
+    noteColor: noteColorSchema.default("yellow"),
+  })
+  .refine((v) => v.status === "leave" || v.content.length > 0, {
+    message: "Write your daily work update before saving.",
+    path: ["content"],
+  });

@@ -3,6 +3,27 @@ import { getDb } from "@/db";
 import { activity, issues, teamMembers, teams, users } from "@/db/schema";
 import { OPEN_STATUSES } from "../constants";
 import { AppError } from "../errors";
+import {
+  confidenceFor,
+  explainRankEntry,
+  MIN_IMPACT_ANCHOR,
+  ONTIME_PRIOR_RATE,
+  ONTIME_PRIOR_WEIGHT,
+  periodCutoff,
+  priorityWeightFor,
+  QUALITY_PRIOR_RATE,
+  QUALITY_PRIOR_WEIGHT,
+  RANK_MAX_POINTS,
+  recencyWeightFor,
+  reopenMultiplierFor,
+  SPEED_PRIOR_SCORE,
+  SPEED_PRIOR_WEIGHT,
+  speedEfficiencyFor,
+  tierFor,
+  type ConfidenceLevel,
+  type PerformanceTier,
+  type RankPeriod,
+} from "../ranking";
 import { uuid } from "../validation";
 
 export type Team = { id: string; key: string; name: string; color: string };
@@ -142,38 +163,57 @@ export type RankEntry = {
   username: string;
   avatarUrl: string | null;
   role: "admin" | "member";
+  score: number;
+  tier: PerformanceTier;
+  confidence: ConfidenceLevel;
   completed: number;
   open: number;
+  urgentOrHigh: number;
+  reopened: number;
+  reopenedOpen: number;
+  withDueDate: number;
   onTime: number;
-  avgCompletionMs: number | null;
-  speedBonus: number;
-  score: number;
+  weightedImpact: number;
+  firstTimeRightPct: number | null;
+  onTimePct: number | null;
+  avgCycleMs: number | null;
+  usedCycleTimeCount: number;
+  avgSpeedEffPct: number | null;
+  impactScore: number;
+  speedScore: number;
+  onTimeScore: number;
+  qualityScore: number;
+  reasons: string[];
+  cautions: string[];
+  summary: string;
 };
 
 export type TeamRankBoard = Team & {
+  period: RankPeriod;
+  teamMaxImpact: number;
+  impactAnchor: number;
+  totalCompleted: number;
+  generatedAt: string;
   entries: RankEntry[];
 };
 
-const HOUR_MS = 3_600_000;
-
-/** Points awarded for closing one ticket faster (0–50 pts). */
-function speedBonusFor(durationMs: number): number {
-  const hours = durationMs / HOUR_MS;
-  if (hours <= 4) return 50;
-  if (hours <= 24) return 35;
-  if (hours <= 72) return 20;
-  if (hours <= 168) return 10;
-  return 0;
-}
-
-/** Per-team leaderboard ranked by completed issues and completion speed. Strictly scoped via teamsFor. */
-export async function getRankBoard(user: Actor): Promise<TeamRankBoard[]> {
+/**
+ * Per-team leaderboard ranked by a fair 4-pillar composite index (0–1000):
+ * 40% Weighted Impact (priority × reopen penalty × recency) +
+ * 20% Cycle Speed Efficiency (priority-adjusted log decay + Bayesian smoothing) +
+ * 20% On-Time Reliability (Beta-Binomial Bayesian smoothing) +
+ * 20% First-Time-Right Quality (reopen penalty + Bayesian smoothing).
+ * Strictly scoped via teamsFor.
+ */
+export async function getRankBoard(user: Actor, period: RankPeriod = "all"): Promise<TeamRankBoard[]> {
   const myTeams = await teamsFor(user);
   if (!myTeams.length) return [];
   const teamIds = myTeams.map((t) => t.id);
   const db = await getDb();
+  const now = new Date();
+  const cutoff = periodCutoff(period, now);
 
-  const [memberRows, issueRows, doneActivityRows] = await Promise.all([
+  const [memberRows, issueRows, activityRows] = await Promise.all([
     db
       .select({
         teamId: teamMembers.teamId,
@@ -193,6 +233,7 @@ export async function getRankBoard(user: Actor): Promise<TeamRankBoard[]> {
         teamId: issues.teamId,
         assigneeId: issues.assigneeId,
         status: issues.status,
+        priority: issues.priority,
         dueDate: issues.dueDate,
         createdAt: issues.createdAt,
         updatedAt: issues.updatedAt,
@@ -202,31 +243,75 @@ export async function getRankBoard(user: Actor): Promise<TeamRankBoard[]> {
     db
       .select({
         issueId: activity.issueId,
-        completedAt: sql<Date>`max(${activity.createdAt})`,
+        text: activity.text,
+        createdAt: activity.createdAt,
       })
       .from(activity)
       .innerJoin(issues, eq(issues.id, activity.issueId))
-      .where(and(inArray(issues.teamId, teamIds), eq(issues.status, "done"), like(activity.text, "% to Done")))
-      .groupBy(activity.issueId),
+      .where(
+        and(
+          inArray(issues.teamId, teamIds),
+          isNotNull(issues.assigneeId),
+          or(
+            like(activity.text, "% to Done"),
+            like(activity.text, "% to In progress"),
+            like(activity.text, "% to In review"),
+            like(activity.text, "moved it from Done to %"),
+          ),
+        ),
+      ),
   ]);
 
   const completedAtByIssue = new Map<string, Date>();
-  for (const row of doneActivityRows) {
-    if (row.completedAt) completedAtByIssue.set(row.issueId, new Date(row.completedAt));
+  const startedAtByIssue = new Map<string, Date>();
+  const reopenCountByIssue = new Map<string, number>();
+
+  for (const row of activityRows) {
+    const ts = new Date(row.createdAt);
+    const isReopen = row.text.startsWith("moved it from Done to ") && !row.text.endsWith(" to Canceled");
+    if (isReopen) {
+      reopenCountByIssue.set(row.issueId, (reopenCountByIssue.get(row.issueId) ?? 0) + 1);
+    }
+    if (row.text.endsWith(" to Done")) {
+      const prev = completedAtByIssue.get(row.issueId);
+      if (!prev || ts > prev) completedAtByIssue.set(row.issueId, ts);
+    } else if (!isReopen && (row.text.endsWith(" to In progress") || row.text.endsWith(" to In review"))) {
+      const prev = startedAtByIssue.get(row.issueId);
+      if (!prev || ts < prev) startedAtByIssue.set(row.issueId, ts);
+    }
   }
 
   type Acc = {
     completed: number;
     open: number;
+    urgentOrHigh: number;
+    reopened: number;
+    reopenedOpen: number;
+    withDueDate: number;
     onTime: number;
-    totalMs: number;
-    speedBonus: number;
+    weightedImpact: number;
+    totalCycleMs: number;
+    usedCycleTimeCount: number;
+    speedEffSum: number;
   };
+
   const stats = new Map<string, Acc>();
   const touch = (key: string): Acc => {
     let a = stats.get(key);
     if (!a) {
-      a = { completed: 0, open: 0, onTime: 0, totalMs: 0, speedBonus: 0 };
+      a = {
+        completed: 0,
+        open: 0,
+        urgentOrHigh: 0,
+        reopened: 0,
+        reopenedOpen: 0,
+        withDueDate: 0,
+        onTime: 0,
+        weightedImpact: 0,
+        totalCycleMs: 0,
+        usedCycleTimeCount: 0,
+        speedEffSum: 0,
+      };
       stats.set(key, a);
     }
     return a;
@@ -235,30 +320,88 @@ export async function getRankBoard(user: Actor): Promise<TeamRankBoard[]> {
   for (const row of issueRows) {
     if (!row.assigneeId) continue;
     const key = `${row.teamId}:${row.assigneeId}`;
+    const reopens = reopenCountByIssue.get(row.id) ?? 0;
+
     if (OPEN_STATUSES.includes(row.status)) {
-      touch(key).open += 1;
+      const a = touch(key);
+      a.open += 1;
+      if (reopens > 0) a.reopenedOpen += 1;
       continue;
     }
     if (row.status !== "done") continue;
-    const a = touch(key);
+
     const doneAt = completedAtByIssue.get(row.id) ?? new Date(row.updatedAt);
-    const durationMs = Math.max(0, doneAt.getTime() - new Date(row.createdAt).getTime());
+    if (cutoff && doneAt < cutoff) continue;
+
+    const a = touch(key);
+    const createdAt = new Date(row.createdAt);
+    const startedAt = startedAtByIssue.get(row.id);
+    const hasCycle = !!startedAt && startedAt <= doneAt && startedAt >= createdAt;
+    const durationMs = Math.max(0, doneAt.getTime() - (hasCycle ? startedAt.getTime() : createdAt.getTime()));
+
     a.completed += 1;
-    a.totalMs += durationMs;
-    a.speedBonus += speedBonusFor(durationMs);
-    if (row.dueDate && doneAt.toISOString().slice(0, 10) <= row.dueDate) {
-      a.onTime += 1;
+    if (row.priority === 1 || row.priority === 2) a.urgentOrHigh += 1;
+    if (reopens > 0) a.reopened += 1;
+
+    a.weightedImpact += priorityWeightFor(row.priority) * reopenMultiplierFor(reopens) * recencyWeightFor(doneAt, now);
+    a.totalCycleMs += durationMs;
+    if (hasCycle) a.usedCycleTimeCount += 1;
+    a.speedEffSum += speedEfficiencyFor(durationMs, row.priority);
+
+    if (row.dueDate) {
+      a.withDueDate += 1;
+      if (doneAt.toISOString().slice(0, 10) <= row.dueDate) {
+        a.onTime += 1;
+      }
     }
   }
 
   const membersByTeam = Map.groupBy(memberRows, (m) => m.teamId);
+  const generatedAt = now.toISOString();
+
   return myTeams.map((team) => {
-    const entries: RankEntry[] = (membersByTeam.get(team.id) ?? [])
+    const members = membersByTeam.get(team.id) ?? [];
+    const rawImpacts = members.map((m) => stats.get(`${team.id}:${m.id}`)?.weightedImpact ?? 0);
+    const teamMaxImpact = rawImpacts.length ? Math.max(...rawImpacts) : 0;
+    const impactAnchor = Math.max(teamMaxImpact, MIN_IMPACT_ANCHOR);
+
+    const ranked = members
       .map((m) => {
         const a = stats.get(`${team.id}:${m.id}`);
         const completed = a?.completed ?? 0;
-        const speedBonus = a?.speedBonus ?? 0;
-        const score = completed * 100 + speedBonus;
+        const open = a?.open ?? 0;
+        const urgentOrHigh = a?.urgentOrHigh ?? 0;
+        const reopened = a?.reopened ?? 0;
+        const reopenedOpen = a?.reopenedOpen ?? 0;
+        const withDueDate = a?.withDueDate ?? 0;
+        const onTime = a?.onTime ?? 0;
+        const weightedImpact = Math.round((a?.weightedImpact ?? 0) * 100) / 100;
+        const usedCycleTimeCount = a?.usedCycleTimeCount ?? 0;
+        const avgCycleMs = completed > 0 ? Math.round((a?.totalCycleMs ?? 0) / completed) : null;
+        const avgSpeedEffPct = completed > 0 ? Math.round(((a?.speedEffSum ?? 0) / completed) * 100) : null;
+        const firstTimeRightPct = completed > 0 ? Math.round(((completed - reopened) / completed) * 100) : null;
+        const onTimePct = withDueDate > 0 ? Math.round((onTime / withDueDate) * 100) : null;
+
+        let impactScore = 0;
+        let speedScore = 0;
+        let onTimeScore = 0;
+        let qualityScore = 0;
+
+        if (completed > 0) {
+          const impactNorm = Math.min(1, (a?.weightedImpact ?? 0) / impactAnchor);
+          const rawSpeed = ((a?.speedEffSum ?? 0) / completed) * 100;
+          const speedBayes = (completed * rawSpeed + SPEED_PRIOR_WEIGHT * SPEED_PRIOR_SCORE) / (completed + SPEED_PRIOR_WEIGHT);
+          const onTimeBayes = ((onTime + ONTIME_PRIOR_WEIGHT * ONTIME_PRIOR_RATE) / (withDueDate + ONTIME_PRIOR_WEIGHT)) * 100;
+          const qualityBayes =
+            ((completed - reopened + QUALITY_PRIOR_WEIGHT * QUALITY_PRIOR_RATE) / (completed + reopenedOpen + QUALITY_PRIOR_WEIGHT)) * 100;
+
+          impactScore = Math.round((impactNorm * RANK_MAX_POINTS.impact));
+          speedScore = Math.round(((speedBayes / 100) * RANK_MAX_POINTS.speed));
+          onTimeScore = Math.round(((onTimeBayes / 100) * RANK_MAX_POINTS.onTime));
+          qualityScore = Math.round(((qualityBayes / 100) * RANK_MAX_POINTS.quality));
+        }
+
+        const score = impactScore + speedScore + onTimeScore + qualityScore;
         return {
           rank: 0,
           id: m.id,
@@ -266,24 +409,61 @@ export async function getRankBoard(user: Actor): Promise<TeamRankBoard[]> {
           username: m.username,
           avatarUrl: m.avatarUrl,
           role: m.role,
-          completed,
-          open: a?.open ?? 0,
-          onTime: a?.onTime ?? 0,
-          avgCompletionMs: completed > 0 ? Math.round((a?.totalMs ?? 0) / completed) : null,
-          speedBonus,
           score,
+          tier: tierFor(score, completed),
+          confidence: confidenceFor(completed),
+          completed,
+          open,
+          urgentOrHigh,
+          reopened,
+          reopenedOpen,
+          withDueDate,
+          onTime,
+          weightedImpact,
+          firstTimeRightPct,
+          onTimePct,
+          avgCycleMs,
+          usedCycleTimeCount,
+          avgSpeedEffPct,
+          impactScore,
+          speedScore,
+          onTimeScore,
+          qualityScore,
         };
       })
       .sort((a, b) => {
         if (b.score !== a.score) return b.score - a.score;
+        if (b.weightedImpact !== a.weightedImpact) return b.weightedImpact - a.weightedImpact;
         if (b.completed !== a.completed) return b.completed - a.completed;
-        const aMs = a.avgCompletionMs ?? Number.POSITIVE_INFINITY;
-        const bMs = b.avgCompletionMs ?? Number.POSITIVE_INFINITY;
+        const aFtr = a.firstTimeRightPct ?? -1;
+        const bFtr = b.firstTimeRightPct ?? -1;
+        if (bFtr !== aFtr) return bFtr - aFtr;
+        const aMs = a.avgCycleMs ?? Number.POSITIVE_INFINITY;
+        const bMs = b.avgCycleMs ?? Number.POSITIVE_INFINITY;
         if (aMs !== bMs) return aMs - bMs;
         return a.name.localeCompare(b.name);
-      })
-      .map((entry, idx) => ({ ...entry, rank: idx + 1 }));
+      });
 
-    return { ...team, entries };
+    const entries: RankEntry[] = ranked.map((entry, idx) => {
+      const rank = idx + 1;
+      const explained = explainRankEntry({
+        ...entry,
+        rank,
+        teamKey: team.key,
+        teamMaxImpact,
+      });
+      return { ...entry, rank, ...explained };
+    });
+
+    const totalCompleted = entries.reduce((sum, e) => sum + e.completed, 0);
+    return {
+      ...team,
+      period,
+      teamMaxImpact: Math.round(teamMaxImpact * 100) / 100,
+      impactAnchor: Math.round(impactAnchor * 100) / 100,
+      totalCompleted,
+      generatedAt,
+      entries,
+    };
   });
 }
